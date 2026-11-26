@@ -1,0 +1,31 @@
+# Oggetti spawnati a runtime (tool + lamiera) e stato iniziale dei DetachableJoint.
+props_manager:
+  ros__parameters:
+    world: officina
+    wait_controller: iiwa_arm_trajectory_controller   # spawn solo con il braccio già in tenuta
+    controller_manager: /controller_manager
+    settle_time: 0.5        # [s simulati] attesa dopo spawn / sganci
+
+    # Frame fra2mo per posare la lamiera sul pianale (TF statico pubblicato da RSP)
+    fra2mo_base_frame: base_footprint
+    fra2mo_deck_frame: deck_link
+
+    # Tool nella rastrelliera (tool_rack in (4.55, 0.05), yaw 0; slot a y -0.13 / +0.13
+    # nel modello). Il colletto del tool appoggia sul bordo della tasca a U, a z 0.66;
+    # l'origine del tool è 0.070 m sopra il fondo del colletto.
+    tool_names: [tool_suction, tool_drill]
+    tool_suction_slot: [4.55, -0.08, 0.66, 0.0]   # x y z_bordo_tasca yaw
+    tool_drill_slot:   [4.55,  0.18, 0.66, 0.0]
+    tool_collar_offset: 0.070
+    tool_clearance: 0.001
+
+    # In Fortress ogni DetachableJoint nasce agganciato e il child deve essere libero:
+    # morsetto e ventosa "litigano" la lamiera. Quindi: sgancio di tutti i giunti,
+    # attesa, poi riaggancio dei soli giunti dello stato iniziale voluto.
+    initial_detach:
+      - /tool_suction/workpiece/detach
+      - /fra2mo/clamp/detach
+      - /iiwa/tool_suction/detach
+      - /iiwa/tool_drill/detach
+    # riagganciato solo con workpiece_location:=fra2mo
+    clamp_attach_topic: /fra2mo/clamp/attach

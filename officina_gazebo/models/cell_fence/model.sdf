@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Recinzione di sicurezza a L della cella iiwa, h 1.1 m -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="cell_fence">
+    <static>true</static>
+    <link name="link">
+      <collision name="panel_A_c"><pose>0 -1 0.525 0 0 0</pose><geometry><box><size>0.03 2 0.95</size></box></geometry></collision>
+      <visual name="panel_A_v"><pose>0 -1 0.525 0 0 0</pose><geometry><box><size>0.03 2 0.95</size></box></geometry><material><ambient>0.216 0.232 0.256 1</ambient><diffuse>0.27 0.29 0.32 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="panel_B_c"><pose>1.59 0 0.525 0 0 0</pose><geometry><box><size>3.18 0.03 0.95</size></box></geometry></collision>
+      <visual name="panel_B_v"><pose>1.59 0 0.525 0 0 0</pose><geometry><box><size>3.18 0.03 0.95</size></box></geometry><material><ambient>0.216 0.232 0.256 1</ambient><diffuse>0.27 0.29 0.32 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="rail_A_v"><pose>0 -1 1.08 0 0 0</pose><geometry><box><size>0.05 2 0.04</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="rail_B_v"><pose>1.59 0 1.08 0 0 0</pose><geometry><box><size>3.18 0.05 0.04</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="postA0_c"><pose>0 -1 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry></collision>
+      <visual name="postA0_v"><pose>0 -1 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="postA1_c"><pose>0 -2 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry></collision>
+      <visual name="postA1_v"><pose>0 -2 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="postB0_c"><pose>0 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry></collision>
+      <visual name="postB0_v"><pose>0 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="postB1_c"><pose>1.06 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry></collision>
+      <visual name="postB1_v"><pose>1.06 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="postB2_c"><pose>2.12 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry></collision>
+      <visual name="postB2_v"><pose>2.12 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="postB3_c"><pose>3.15 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry></collision>
+      <visual name="postB3_v"><pose>3.15 0 0.55 0 0 0</pose><geometry><box><size>0.06 0.06 1.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>

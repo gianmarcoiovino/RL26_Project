@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!-- Banco di lavoro 1.6x0.8 m, piano a 0.80 m, area di lavoro (tappetino) 0.45x0.35 m -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="workbench">
+    <static>true</static>
+    <link name="link">
+      <collision name="top_c"><pose>0 0 0.775 0 0 0</pose><geometry><box><size>1.6 0.8 0.05</size></box></geometry></collision>
+      <visual name="top_v"><pose>0 0 0.775 0 0 0</pose><geometry><box><size>1.6 0.8 0.05</size></box></geometry><material><ambient>0.36 0.37 0.38 1</ambient><diffuse>0.45 0.46 0.48 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      <collision name="cabinet_c"><pose>0 0 0.375 0 0 0</pose><geometry><box><size>1.5 0.7 0.75</size></box></geometry></collision>
+      <visual name="cabinet_v"><pose>0 0 0.375 0 0 0</pose><geometry><box><size>1.5 0.7 0.75</size></box></geometry><material><ambient>0.096 0.200 0.360 1</ambient><diffuse>0.12 0.25 0.45 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="drawer0_v"><pose>-0.4 -0.356 0.14 0 0 0</pose><geometry><box><size>0.6 0.012 0.2</size></box></geometry><material><ambient>0.160 0.288 0.480 1</ambient><diffuse>0.2 0.36 0.6 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="handle0_v"><pose>-0.4 -0.368 0.2 0 0 0</pose><geometry><box><size>0.25 0.02 0.02</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="drawer1_v"><pose>-0.4 -0.356 0.37 0 0 0</pose><geometry><box><size>0.6 0.012 0.2</size></box></geometry><material><ambient>0.160 0.288 0.480 1</ambient><diffuse>0.2 0.36 0.6 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="handle1_v"><pose>-0.4 -0.368 0.43 0 0 0</pose><geometry><box><size>0.25 0.02 0.02</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="drawer2_v"><pose>-0.4 -0.356 0.6 0 0 0</pose><geometry><box><size>0.6 0.012 0.2</size></box></geometry><material><ambient>0.160 0.288 0.480 1</ambient><diffuse>0.2 0.36 0.6 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="handle2_v"><pose>-0.4 -0.368 0.66 0 0 0</pose><geometry><box><size>0.25 0.02 0.02</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="door_v"><pose>0.4 -0.356 0.37 0 0 0</pose><geometry><box><size>0.6 0.012 0.65</size></box></geometry><material><ambient>0.160 0.288 0.480 1</ambient><diffuse>0.2 0.36 0.6 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="door_handle_v"><pose>0.15 -0.368 0.45 0 0 0</pose><geometry><box><size>0.02 0.02 0.2</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="work_mat_v"><pose>0 -0.15 0.801 0 0 0</pose><geometry><box><size>0.45 0.35 0.002</size></box></geometry><material><ambient>0.080 0.240 0.120 1</ambient><diffuse>0.1 0.3 0.15 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="pegboard_c"><pose>0 0.39 1.1 0 0 0</pose><geometry><box><size>1.6 0.02 0.6</size></box></geometry></collision>
+      <visual name="pegboard_v"><pose>0 0.39 1.1 0 0 0</pose><geometry><box><size>1.6 0.02 0.6</size></box></geometry><material><ambient>0.216 0.232 0.256 1</ambient><diffuse>0.27 0.29 0.32 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="vise_base_c"><pose>0.6 0.22 0.825 0 0 0</pose><geometry><box><size>0.16 0.12 0.05</size></box></geometry></collision>
+      <visual name="vise_base_v"><pose>0.6 0.22 0.825 0 0 0</pose><geometry><box><size>0.16 0.12 0.05</size></box></geometry><material><ambient>0.176 0.184 0.200 1</ambient><diffuse>0.22 0.23 0.25 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="vise_jaw_f_c"><pose>0.6 0.26 0.88 0 0 0</pose><geometry><box><size>0.16 0.025 0.06</size></box></geometry></collision>
+      <visual name="vise_jaw_f_v"><pose>0.6 0.26 0.88 0 0 0</pose><geometry><box><size>0.16 0.025 0.06</size></box></geometry><material><ambient>0.176 0.184 0.200 1</ambient><diffuse>0.22 0.23 0.25 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="vise_jaw_m_c"><pose>0.6 0.18 0.88 0 0 0</pose><geometry><box><size>0.16 0.025 0.06</size></box></geometry></collision>
+      <visual name="vise_jaw_m_v"><pose>0.6 0.18 0.88 0 0 0</pose><geometry><box><size>0.16 0.025 0.06</size></box></geometry><material><ambient>0.600 0.080 0.080 1</ambient><diffuse>0.75 0.1 0.1 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="vise_screw_c"><pose>0.6 0.09 0.87 1.5708 0 0</pose><geometry><cylinder><radius>0.008</radius><length>0.18</length></cylinder></geometry></collision>
+      <visual name="vise_screw_v"><pose>0.6 0.09 0.87 1.5708 0 0</pose><geometry><cylinder><radius>0.008</radius><length>0.18</length></cylinder></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="tray_c"><pose>-0.6 0.22 0.82 0 0 0</pose><geometry><box><size>0.3 0.2 0.04</size></box></geometry></collision>
+      <visual name="tray_v"><pose>-0.6 0.22 0.82 0 0 0</pose><geometry><box><size>0.3 0.2 0.04</size></box></geometry><material><ambient>0.760 0.360 0.040 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>

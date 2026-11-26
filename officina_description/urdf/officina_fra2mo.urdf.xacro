@@ -1,0 +1,113 @@
+<?xml version="1.0"?>
+<!--
+  fra2mo per l'officina: base e LiDAR dalle macro del corso (NON modificate) +
+    - pianale porta-pezzo (deck_link, frame sulla superficie superiore),
+    - camera RGB-D sul d435_link per il docking visivo.
+  La macro d435_gazebo_macro.xacro del corso è per Gazebo Classic (libgazebo_ros_depth_camera.so)
+  e non è usabile in Fortress: il sensore è ridefinito qui come rgbd_camera di Fortress.
+
+  Quote rispetto a terra (base_footprint), dal fra2mo_base_macro del corso:
+    base_link 0.059 | corpo (cilindro r 0.11) 0.009..0.189 | LiDAR 0.184 | D435 x 0.091, z 0.126
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="fra2mo">
+
+  <xacro:include filename="$(find ros2_fra2mo)/urdf/fra2mo_base_macro.xacro"/>
+  <xacro:include filename="$(find officina_description)/urdf/fra2mo_lidar_macro.xacro"/>
+
+  <xacro:arg name="deck_top_z" default="0.30"/>
+
+  <!-- ===================== Base + LiDAR (corso) ===================== -->
+  <xacro:fra2mo_base/>
+  <xacro:lidar_gazebo_sensor parent="lidar_link"/>
+
+  <!-- ===================== Pianale ===================== -->
+  <xacro:property name="deck_top_z"  value="$(arg deck_top_z)"/>
+  <xacro:property name="base_link_z" value="0.059"/>   <!-- base_footprint_joint del corso -->
+  <xacro:property name="body_top_z"  value="0.189"/>   <!-- sommità del cilindro di collisione -->
+  <xacro:property name="deck_lx" value="0.34"/>        <!-- lamiera 0.30 x 0.20 + 2 cm per lato -->
+  <xacro:property name="deck_ly" value="0.24"/>
+  <xacro:property name="deck_t"  value="0.01"/>
+  <!-- Montanti a raggio 0.078 m dall'asse del LiDAR: dentro range_min = 0.1 m, quindi
+       non producono ostacoli fantasma nella scansione. -->
+  <xacro:property name="post_xy" value="0.055"/>
+  <xacro:property name="post_r"  value="0.004"/>
+  <xacro:property name="post_l"  value="${deck_top_z - deck_t - body_top_z}"/>
+
+  <!-- Colori scritti DENTRO ogni visual: urdfdom collega un materiale definito a livello
+       robot e richiamato per nome solo al PRIMO visual del link; gli altri restano neri. -->
+  <xacro:property name="rgba_dark"  value="0.22 0.23 0.25 1"/>
+  <xacro:property name="rgba_steel" value="0.72 0.74 0.77 1"/>
+
+  <xacro:macro name="deck_post" params="sx sy">
+    <visual name="deck_post_${sx}_${sy}">
+      <origin xyz="${sx*post_xy} ${sy*post_xy} ${-deck_t - post_l/2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${post_r}" length="${post_l}"/></geometry>
+      <material name="deck_steel"><color rgba="${rgba_steel}"/></material>
+    </visual>
+  </xacro:macro>
+
+  <!-- deck_link: origine al centro della superficie superiore (= piano d'appoggio della lamiera). -->
+  <joint name="deck_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="deck_link"/>
+    <origin xyz="0 0 ${deck_top_z - base_link_z}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="deck_link">
+    <inertial>
+      <origin xyz="0 0 ${-deck_t/2}" rpy="0 0 0"/>
+      <mass value="0.6"/>
+      <inertia ixx="${0.6*(deck_ly**2 + deck_t**2)/12}" ixy="0" ixz="0"
+               iyy="${0.6*(deck_lx**2 + deck_t**2)/12}" iyz="0"
+               izz="${0.6*(deck_lx**2 + deck_ly**2)/12}"/>
+    </inertial>
+    <visual name="deck_plate">
+      <origin xyz="0 0 ${-deck_t/2}" rpy="0 0 0"/>
+      <geometry><box size="${deck_lx} ${deck_ly} ${deck_t}"/></geometry>
+      <material name="deck_dark"><color rgba="${rgba_dark}"/></material>
+    </visual>
+    <xacro:deck_post sx="1"  sy="1"/>
+    <xacro:deck_post sx="1"  sy="-1"/>
+    <xacro:deck_post sx="-1" sy="1"/>
+    <xacro:deck_post sx="-1" sy="-1"/>
+    <collision name="deck_plate_col">
+      <origin xyz="0 0 ${-deck_t/2}" rpy="0 0 0"/>
+      <geometry><box size="${deck_lx} ${deck_ly} ${deck_t}"/></geometry>
+    </collision>
+  </link>
+
+
+  <!-- ===================== Morsetto lamiera (Step 3b) ===================== -->
+  <!-- base_footprint: radice del modello; base_link e deck_link (giunti fissi) sono fusi
+       in esso nella conversione URDF->SDF, quindi è l'unico link "parent" valido. -->
+  <xacro:include filename="$(find officina_description)/urdf/detachable_joint.xacro"/>
+  <xacro:detachable_joint parent_link="base_footprint" child_model="workpiece"
+                          child_link="workpiece_link" topic_prefix="/fra2mo/clamp"/>
+
+  <!-- ===================== Camera RGB-D di bordo (Fortress) ===================== -->
+  <!-- Frame ottico REP 103 (z avanti, x destra, y giù) per header e TF. -->
+  <joint name="d435_optical_joint" type="fixed">
+    <parent link="d435_link"/>
+    <child link="d435_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+  <link name="d435_optical_frame"/>
+
+  <gazebo reference="d435_link">
+    <sensor name="d435_rgbd" type="rgbd_camera">
+      <always_on>1</always_on>
+      <update_rate>15</update_rate>
+      <visualize>false</visualize>
+      <topic>/fra2mo/camera</topic>
+      <ignition_frame_id>d435_optical_frame</ignition_frame_id>
+      <camera name="d435">
+        <horizontal_fov>1.3962634</horizontal_fov>
+        <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+        <clip><near>0.1</near><far>10.0</far></clip>
+        <depth_camera><clip><near>0.1</near><far>10.0</far></clip></depth_camera>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+      </camera>
+    </sensor>
+  </gazebo>
+
+</robot>

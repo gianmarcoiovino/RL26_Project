@@ -1,0 +1,108 @@
+<?xml version="1.0"?>
+<!--
+  KUKA iiwa 14 su piedistallo nella cella dell'officina.
+  Stessa struttura di iiwa_description/config/iiwa.config.xacro (repo del corso, NON modificato):
+  stesse macro urdf / ros2_control / gazebo; unica differenza la catena
+      world -> pedestal_link -> iiwa_base -> link_0 ... link_7 -> tool0
+  La posa della cella e l'altezza del piedistallo stanno in config/iiwa_cell.yaml.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="iiwa">
+
+  <!-- Argomenti con gli stessi nomi del corso (le macro incluse usano $(arg use_sim)). -->
+  <xacro:arg name="use_sim" default="true"/>
+  <xacro:arg name="use_fake_hardware" default="false"/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="robot_ip" default="192.170.10.2"/>
+  <xacro:arg name="robot_port" default="30200"/>
+  <xacro:arg name="command_interface" default="position"/>
+  <xacro:arg name="initial_positions_file" default="$(find iiwa_description)/config/initial_positions.yaml"/>
+  <xacro:arg name="cell_file" default="$(find officina_description)/config/iiwa_cell.yaml"/>
+  <xacro:arg name="runtime_config_package" default="officina_description"/>
+  <xacro:arg name="controllers_file" default="iiwa_controllers.yaml"/>
+  <xacro:arg name="namespace" default="/"/>
+
+  <xacro:include filename="$(find iiwa_description)/urdf/iiwa.urdf.xacro"/>
+  <xacro:include filename="$(find iiwa_description)/ros2_control/iiwa.r2c_hardware.xacro"/>
+  <xacro:include filename="$(find iiwa_description)/gazebo/iiwa.gazebo.xacro"/>
+
+  <xacro:property name="cell_file" value="$(arg cell_file)"/>
+  <xacro:property name="cell" value="${xacro.load_yaml(cell_file)['iiwa_cell']}"/>
+  <xacro:property name="ph" value="${cell['pedestal_height']}"/>
+
+  <!-- Robot fissato al mondo (come nel corso). -->
+  <link name="world"/>
+  <gazebo reference="world">
+    <static>true</static>
+  </gazebo>
+
+  <!-- ===================== Piedistallo ===================== -->
+  <!-- Colori scritti DENTRO ogni visual: urdfdom collega un materiale definito a livello
+       robot e richiamato per nome solo al PRIMO visual del link; gli altri restano neri. -->
+  <xacro:property name="rgba_dark"   value="0.22 0.23 0.25 1"/>
+  <xacro:property name="rgba_orange" value="0.95 0.45 0.05 1"/>
+
+  <joint name="pedestal_joint" type="fixed">
+    <parent link="world"/>
+    <child link="pedestal_link"/>
+    <origin xyz="${cell['x']} ${cell['y']} 0" rpy="0 0 ${cell['yaw']}"/>
+  </joint>
+
+  <link name="pedestal_link">
+    <inertial>
+      <origin xyz="0 0 ${ph/2}" rpy="0 0 0"/>
+      <mass value="60.0"/>
+      <inertia ixx="2.0" ixy="0" ixz="0" iyy="2.0" iyz="0" izz="1.0"/>
+    </inertial>
+    <visual name="pedestal_base_plate">
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><box size="0.36 0.36 0.02"/></geometry>
+      <material name="pedestal_dark"><color rgba="${rgba_dark}"/></material>
+    </visual>
+    <visual name="pedestal_column">
+      <origin xyz="0 0 ${ph/2}" rpy="0 0 0"/>
+      <geometry><box size="0.22 0.22 ${ph - 0.04}"/></geometry>
+      <material name="pedestal_orange"><color rgba="${rgba_orange}"/></material>
+    </visual>
+    <visual name="pedestal_top_plate">
+      <origin xyz="0 0 ${ph - 0.01}" rpy="0 0 0"/>
+      <geometry><box size="0.28 0.28 0.02"/></geometry>
+      <material name="pedestal_dark"><color rgba="${rgba_dark}"/></material>
+    </visual>
+    <collision name="pedestal_col">
+      <origin xyz="0 0 ${ph/2}" rpy="0 0 0"/>
+      <geometry><box size="0.28 0.28 ${ph}"/></geometry>
+    </collision>
+    <collision name="pedestal_base_col">
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><box size="0.36 0.36 0.02"/></geometry>
+    </collision>
+  </link>
+
+  <!-- ===================== iiwa (macro del corso) ===================== -->
+  <xacro:iiwa parent="pedestal_link" prefix="$(arg prefix)">
+    <origin xyz="0 0 ${ph}" rpy="0 0 0"/>
+  </xacro:iiwa>
+
+  <xacro:iiwa_r2c_hardware
+    name="iiwaRobot" prefix="$(arg prefix)"
+    robot_ip="$(arg robot_ip)" robot_port="$(arg robot_port)"
+    command_interface="$(arg command_interface)"
+    initial_positions_file="$(arg initial_positions_file)"
+    use_sim="$(arg use_sim)" use_fake_hardware="$(arg use_fake_hardware)"/>
+
+  <xacro:iiwa_gazebo
+    runtime_config_package="$(arg runtime_config_package)"
+    controllers_file="$(arg controllers_file)"
+    namespace="$(arg namespace)"
+    prefix="$(arg prefix)"/>
+
+  <!-- ===================== Cambio utensile (Step 3b) ===================== -->
+  <!-- Giunti fissi link_7 (parent) -> tool (child), comandati via topic attach/detach. -->
+  <xacro:include filename="$(find officina_description)/urdf/detachable_joint.xacro"/>
+  <xacro:detachable_joint parent_link="$(arg prefix)link_7" child_model="tool_suction"
+                          child_link="tool_suction_link" topic_prefix="/iiwa/tool_suction"/>
+  <xacro:detachable_joint parent_link="$(arg prefix)link_7" child_model="tool_drill"
+                          child_link="tool_drill_link" topic_prefix="/iiwa/tool_drill"/>
+
+
+</robot>

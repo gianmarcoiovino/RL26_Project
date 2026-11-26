@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!-- Palo con braccio e camera RGB-D fissa (eye-to-hand) a 1.84 m sopra l'area di lavoro -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="overhead_camera">
+    <static>true</static>
+    <link name="link">
+      <collision name="base_c"><pose>0 0.7 0.01 0 0 0</pose><geometry><box><size>0.3 0.3 0.02</size></box></geometry></collision>
+      <visual name="base_v"><pose>0 0.7 0.01 0 0 0</pose><geometry><box><size>0.3 0.3 0.02</size></box></geometry><material><ambient>0.176 0.184 0.200 1</ambient><diffuse>0.22 0.23 0.25 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="column_c"><pose>0 0.7 0.97 0 0 0</pose><geometry><cylinder><radius>0.04</radius><length>1.9</length></cylinder></geometry></collision>
+      <visual name="column_v"><pose>0 0.7 0.97 0 0 0</pose><geometry><cylinder><radius>0.04</radius><length>1.9</length></cylinder></geometry><material><ambient>0.240 0.240 0.256 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="boom_c"><pose>0 0.35 1.9 0 0 0</pose><geometry><box><size>0.06 0.76 0.06</size></box></geometry></collision>
+      <visual name="boom_v"><pose>0 0.35 1.9 0 0 0</pose><geometry><box><size>0.06 0.76 0.06</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="housing_c"><pose>0 0 1.8575 0 0 0</pose><geometry><box><size>0.03 0.09 0.025</size></box></geometry></collision>
+      <visual name="housing_v"><pose>0 0 1.8575 0 0 0</pose><geometry><box><size>0.03 0.09 0.025</size></box></geometry><material><ambient>0.176 0.184 0.200 1</ambient><diffuse>0.22 0.23 0.25 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <!-- Camera RGB-D eye-to-hand. Il frame del sensore Gazebo ha X in avanti:
+           pitch +pi/2 lo fa guardare verso -Z (il banco). Il launch legge QUESTA posa
+           per pubblicare il TF world -> overhead_camera_link (unica fonte di verita'). -->
+      <sensor name="overhead_rgbd" type="rgbd_camera">
+        <pose>0 0 1.84 0 1.5707963 0</pose>
+        <always_on>1</always_on>
+        <update_rate>15</update_rate>
+        <visualize>true</visualize>
+        <topic>/overhead_camera</topic>
+        <ignition_frame_id>overhead_camera_optical_frame</ignition_frame_id>
+        <camera name="overhead">
+          <horizontal_fov>1.047</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.1</near><far>3.0</far></clip>
+          <depth_camera><clip><near>0.1</near><far>3.0</far></clip></depth_camera>
+          <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
+        </camera>
+      </sensor>
+    </link>
+  </model>
+</sdf>

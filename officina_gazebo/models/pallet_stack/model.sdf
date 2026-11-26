@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- Europallet 1.2x0.8 m con 6 scatoloni -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="pallet_stack">
+    <static>true</static>
+    <link name="link">
+      <collision name="pallet_c"><pose>0 0 0.072 0 0 0</pose><geometry><box><size>1.2 0.8 0.144</size></box></geometry></collision>
+      <visual name="pallet_v"><pose>0 0 0.072 0 0 0</pose><geometry><box><size>1.2 0.8 0.144</size></box></geometry><material><ambient>0.576 0.440 0.280 1</ambient><diffuse>0.72 0.55 0.35 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="crate0_c"><pose>-0.3 -0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry></collision>
+      <visual name="crate0_v"><pose>-0.3 -0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry><material><ambient>0.528 0.392 0.248 1</ambient><diffuse>0.66 0.49 0.31 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="crate1_c"><pose>-0.3 0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry></collision>
+      <visual name="crate1_v"><pose>-0.3 0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry><material><ambient>0.464 0.336 0.208 1</ambient><diffuse>0.58 0.42 0.26 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="crate2_c"><pose>0.3 -0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry></collision>
+      <visual name="crate2_v"><pose>0.3 -0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry><material><ambient>0.560 0.440 0.288 1</ambient><diffuse>0.7 0.55 0.36 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="crate3_c"><pose>0.3 0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry></collision>
+      <visual name="crate3_v"><pose>0.3 0.2 0.319 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry><material><ambient>0.464 0.336 0.208 1</ambient><diffuse>0.58 0.42 0.26 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="crate4_c"><pose>-0.3 -0.2 0.669 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry></collision>
+      <visual name="crate4_v"><pose>-0.3 -0.2 0.669 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry><material><ambient>0.528 0.392 0.248 1</ambient><diffuse>0.66 0.49 0.31 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="crate5_c"><pose>-0.3 0.2 0.669 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry></collision>
+      <visual name="crate5_v"><pose>-0.3 0.2 0.669 0 0 0</pose><geometry><box><size>0.58 0.38 0.35</size></box></geometry><material><ambient>0.464 0.336 0.208 1</ambient><diffuse>0.58 0.42 0.26 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>

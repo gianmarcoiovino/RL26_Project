@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- Pilastro strutturale 0.35x0.35x2.5 m con fascia di sicurezza -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="pillar">
+    <static>true</static>
+    <link name="link">
+      <collision name="pillar_c"><pose>0 0 1.25 0 0 0</pose><geometry><box><size>0.35 0.35 2.5</size></box></geometry></collision>
+      <visual name="pillar_v"><pose>0 0 1.25 0 0 0</pose><geometry><box><size>0.35 0.35 2.5</size></box></geometry><material><ambient>0.528 0.528 0.512 1</ambient><diffuse>0.66 0.66 0.64 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band0_v"><pose>0 0 0.1 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band1_v"><pose>0 0 0.2 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.048 0.048 0.048 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band2_v"><pose>0 0 0.3 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band3_v"><pose>0 0 0.4 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.048 0.048 0.048 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band4_v"><pose>0 0 0.5 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band5_v"><pose>0 0 0.6 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.048 0.048 0.048 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band6_v"><pose>0 0 0.7 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band7_v"><pose>0 0 0.8 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.048 0.048 0.048 1</ambient><diffuse>0.06 0.06 0.06 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="band8_v"><pose>0 0 0.9 0 0 0</pose><geometry><box><size>0.36 0.36 0.1</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>

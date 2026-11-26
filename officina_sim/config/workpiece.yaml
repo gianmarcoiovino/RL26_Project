@@ -1,0 +1,35 @@
+# Lamiera da forare: geometria, punti di foratura, marcatori.
+# Frame "workpiece_link": origine al centro della lamiera,
+# x lungo il lato da 0.30 m, z verso l'alto. Le coordinate dei punti
+# sono sulla superficie superiore (z = +thickness/2).
+workpiece:
+  model_name: workpiece          # nome del modello Gazebo (child dei DetachableJoint)
+  link_name: workpiece_link
+  size: [0.30, 0.20, 0.03]       # [m] lx, ly, spessore
+  mass: 0.5                      # [kg] ridotta di proposito (vedi README): carico utile fra2mo/iiwa
+  color: [0.80, 0.80, 0.82, 1.0] # grigio chiaro: contrasto con il piano banco (0.45)
+  mu: 1.0                        # attrito, evita scivolamenti sul pianale/banco
+
+  # Marcatori dei punti di foratura. Per ora solo "aruco".
+  markers: aruco
+  aruco:
+    dictionary: DICT_4X4_50      # id 10 riservato al tag di docking
+    marker_size: 0.05            # [m] lato del quadrato nero (6 moduli). Con 0.04 (3.6 px/modulo)
+                                 # l'id 2 non veniva rilevato; con 0.05 (4.6 px/modulo) 4/4.
+    quiet_zone_modules: 1        # bordo bianco in moduli, deve coincidere con le texture
+    texture_uri: model://workpiece/materials/textures/aruco_4x4_50_id{id}.png
+
+  # Punti di foratura fissi (frame workpiece_link, m). Il foro è al
+  # centro del tag. Vincoli controllati da workpiece_sdf.py: tag + quiet
+  # zone (0.0667 m) dentro la lamiera e senza sovrapposizioni.
+  holes:
+    - {id: 1, x: -0.085, y:  0.045}
+    - {id: 2, x:  0.080, y:  0.050}
+    - {id: 3, x: -0.040, y: -0.050}
+    - {id: 4, x:  0.095, y: -0.040}
+
+  # Dove spawnare la lamiera (props.launch.py: workpiece_location)
+  spawn:
+    clearance: 0.001             # [m] gioco sopra la superficie di appoggio
+    yaw_offset: 0.0              # [rad] rispetto al pianale / al banco
+    bench_pose: [4.0, 0.70, 0.80]  # [m] centro area di lavoro, quota del piano banco

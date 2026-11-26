@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!-- Scaffale 2.0x0.6x2.0 m con base chiusa (visibile al LiDAR) e scatole -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="shelving_unit">
+    <static>true</static>
+    <link name="link">
+      <collision name="base_c"><pose>0 0 0.2 0 0 0</pose><geometry><box><size>2 0.6 0.4</size></box></geometry></collision>
+      <visual name="base_v"><pose>0 0 0.2 0 0 0</pose><geometry><box><size>2 0.6 0.4</size></box></geometry><material><ambient>0.176 0.184 0.200 1</ambient><diffuse>0.22 0.23 0.25 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="bin0_v"><pose>-0.72 -0.305 0.22 0 0 0</pose><geometry><box><size>0.45 0.01 0.25</size></box></geometry><material><ambient>0.080 0.280 0.680 1</ambient><diffuse>0.1 0.35 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="bin1_v"><pose>-0.24 -0.305 0.22 0 0 0</pose><geometry><box><size>0.45 0.01 0.25</size></box></geometry><material><ambient>0.080 0.280 0.680 1</ambient><diffuse>0.1 0.35 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="bin2_v"><pose>0.24 -0.305 0.22 0 0 0</pose><geometry><box><size>0.45 0.01 0.25</size></box></geometry><material><ambient>0.080 0.280 0.680 1</ambient><diffuse>0.1 0.35 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="bin3_v"><pose>0.72 -0.305 0.22 0 0 0</pose><geometry><box><size>0.45 0.01 0.25</size></box></geometry><material><ambient>0.080 0.280 0.680 1</ambient><diffuse>0.1 0.35 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="upright0_c"><pose>-0.97 -0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry></collision>
+      <visual name="upright0_v"><pose>-0.97 -0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry><material><ambient>0.760 0.360 0.040 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="upright1_c"><pose>-0.97 0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry></collision>
+      <visual name="upright1_v"><pose>-0.97 0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry><material><ambient>0.760 0.360 0.040 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="upright2_c"><pose>0.97 -0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry></collision>
+      <visual name="upright2_v"><pose>0.97 -0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry><material><ambient>0.760 0.360 0.040 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="upright3_c"><pose>0.97 0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry></collision>
+      <visual name="upright3_v"><pose>0.97 0.27 1 0 0 0</pose><geometry><box><size>0.06 0.06 2</size></box></geometry><material><ambient>0.760 0.360 0.040 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="shelf0_c"><pose>0 0 0.9 0 0 0</pose><geometry><box><size>2 0.6 0.03</size></box></geometry></collision>
+      <visual name="shelf0_v"><pose>0 0 0.9 0 0 0</pose><geometry><box><size>2 0.6 0.03</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="shelf1_c"><pose>0 0 1.4 0 0 0</pose><geometry><box><size>2 0.6 0.03</size></box></geometry></collision>
+      <visual name="shelf1_v"><pose>0 0 1.4 0 0 0</pose><geometry><box><size>2 0.6 0.03</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="shelf2_c"><pose>0 0 1.9 0 0 0</pose><geometry><box><size>2 0.6 0.03</size></box></geometry></collision>
+      <visual name="shelf2_v"><pose>0 0 1.9 0 0 0</pose><geometry><box><size>2 0.6 0.03</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="box0_c"><pose>-0.65 0 1.065 0 0 0</pose><geometry><box><size>0.4 0.4 0.3</size></box></geometry></collision>
+      <visual name="box0_v"><pose>-0.65 0 1.065 0 0 0</pose><geometry><box><size>0.4 0.4 0.3</size></box></geometry><material><ambient>0.528 0.392 0.248 1</ambient><diffuse>0.66 0.49 0.31 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="box1_c"><pose>-0.15 0 1.065 0 0 0</pose><geometry><box><size>0.4 0.4 0.3</size></box></geometry></collision>
+      <visual name="box1_v"><pose>-0.15 0 1.065 0 0 0</pose><geometry><box><size>0.4 0.4 0.3</size></box></geometry><material><ambient>0.464 0.336 0.208 1</ambient><diffuse>0.58 0.42 0.26 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="box2_c"><pose>0.55 0 1.015 0 0 0</pose><geometry><box><size>0.3 0.3 0.2</size></box></geometry></collision>
+      <visual name="box2_v"><pose>0.55 0 1.015 0 0 0</pose><geometry><box><size>0.3 0.3 0.2</size></box></geometry><material><ambient>0.560 0.440 0.288 1</ambient><diffuse>0.7 0.55 0.36 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="box3_c"><pose>-0.4 0 1.54 0 0 0</pose><geometry><box><size>0.5 0.4 0.25</size></box></geometry></collision>
+      <visual name="box3_v"><pose>-0.4 0 1.54 0 0 0</pose><geometry><box><size>0.5 0.4 0.25</size></box></geometry><material><ambient>0.464 0.336 0.208 1</ambient><diffuse>0.58 0.42 0.26 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="box4_c"><pose>0.5 0 1.59 0 0 0</pose><geometry><box><size>0.35 0.35 0.35</size></box></geometry></collision>
+      <visual name="box4_v"><pose>0.5 0 1.59 0 0 0</pose><geometry><box><size>0.35 0.35 0.35</size></box></geometry><material><ambient>0.528 0.392 0.248 1</ambient><diffuse>0.66 0.49 0.31 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="box5_c"><pose>0.1 0 2.015 0 0 0</pose><geometry><box><size>0.6 0.4 0.2</size></box></geometry></collision>
+      <visual name="box5_v"><pose>0.1 0 2.015 0 0 0</pose><geometry><box><size>0.6 0.4 0.2</size></box></geometry><material><ambient>0.560 0.440 0.288 1</ambient><diffuse>0.7 0.55 0.36 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>

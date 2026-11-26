@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>officina_description</name>
+  <version>0.1.0</version>
+  <description>Descrizioni xacro dei robot dell'officina: iiwa su piedistallo, fra2mo con pianale e D435 (Fortress). Riusa le macro dei repo del corso.</description>
+  <maintainer email="todo@todo.com">TODO</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>iiwa_description</exec_depend>
+  <exec_depend>ros2_fra2mo</exec_depend>
+  <exec_depend>ign_ros2_control</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>joint_trajectory_controller</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

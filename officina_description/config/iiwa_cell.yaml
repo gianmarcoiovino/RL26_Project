@@ -1,0 +1,7 @@
+# Posa della cella iiwa nel frame world (deve coincidere con il layout di officina.sdf:
+# impronta arancione a terra in (4.0, 0.0)).
+iiwa_cell:
+  x: 4.0
+  y: 0.0
+  yaw: 0.0
+  pedestal_height: 0.55   # spalla (joint_a2) a 0.55 + 0.36 = 0.91 m

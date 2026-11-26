@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- Pareti perimetrali h 2.5 m e parete divisoria con porta 1.6 m -->
+<!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
+<sdf version="1.9">
+  <model name="workshop_walls">
+    <static>true</static>
+    <link name="link">
+      <collision name="north_c"><pose>0 4.075 1.25 0 0 0</pose><geometry><box><size>12.3 0.15 2.5</size></box></geometry></collision>
+      <visual name="north_v"><pose>0 4.075 1.25 0 0 0</pose><geometry><box><size>12.3 0.15 2.5</size></box></geometry><material><ambient>0.656 0.656 0.640 1</ambient><diffuse>0.82 0.82 0.8 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="north_band_v"><pose>0 4.075 0.125 0 0 0</pose><geometry><box><size>12.31 0.16 0.25</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="south_c"><pose>0 -4.075 1.25 0 0 0</pose><geometry><box><size>12.3 0.15 2.5</size></box></geometry></collision>
+      <visual name="south_v"><pose>0 -4.075 1.25 0 0 0</pose><geometry><box><size>12.3 0.15 2.5</size></box></geometry><material><ambient>0.656 0.656 0.640 1</ambient><diffuse>0.82 0.82 0.8 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="south_band_v"><pose>0 -4.075 0.125 0 0 0</pose><geometry><box><size>12.31 0.16 0.25</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="east_c"><pose>6.075 0 1.25 0 0 0</pose><geometry><box><size>0.15 8 2.5</size></box></geometry></collision>
+      <visual name="east_v"><pose>6.075 0 1.25 0 0 0</pose><geometry><box><size>0.15 8 2.5</size></box></geometry><material><ambient>0.656 0.656 0.640 1</ambient><diffuse>0.82 0.82 0.8 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="east_band_v"><pose>6.075 0 0.125 0 0 0</pose><geometry><box><size>0.16 8.01 0.25</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="west_c"><pose>-6.075 0 1.25 0 0 0</pose><geometry><box><size>0.15 8 2.5</size></box></geometry></collision>
+      <visual name="west_v"><pose>-6.075 0 1.25 0 0 0</pose><geometry><box><size>0.15 8 2.5</size></box></geometry><material><ambient>0.656 0.656 0.640 1</ambient><diffuse>0.82 0.82 0.8 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="west_band_v"><pose>-6.075 0 0.125 0 0 0</pose><geometry><box><size>0.16 8.01 0.25</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="part_s_c"><pose>-2 -2.1 1 0 0 0</pose><geometry><box><size>0.15 3.8 2</size></box></geometry></collision>
+      <visual name="part_s_v"><pose>-2 -2.1 1 0 0 0</pose><geometry><box><size>0.15 3.8 2</size></box></geometry><material><ambient>0.656 0.656 0.640 1</ambient><diffuse>0.82 0.82 0.8 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="part_s_band_v"><pose>-2 -2.1 0.125 0 0 0</pose><geometry><box><size>0.16 3.8 0.25</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <collision name="part_n_c"><pose>-2 2.7 1 0 0 0</pose><geometry><box><size>0.15 2.6 2</size></box></geometry></collision>
+      <visual name="part_n_v"><pose>-2 2.7 1 0 0 0</pose><geometry><box><size>0.15 2.6 2</size></box></geometry><material><ambient>0.656 0.656 0.640 1</ambient><diffuse>0.82 0.82 0.8 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="part_n_band_v"><pose>-2 2.7 0.125 0 0 0</pose><geometry><box><size>0.16 2.6 0.25</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>
