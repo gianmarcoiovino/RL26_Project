@@ -1,0 +1,15 @@
+# Modifiche ai yaml del corso (iiwa_description/moveit2), caricate DOPO di loro:
+# a parità di nome vince l'ultimo file. I file del corso restano intatti.
+/**:
+  ros__parameters:
+    # Corso: pilz. Progetto: OMPL per i movimenti liberi (decisione 26/11); Pilz resta caricato.
+    default_planning_pipeline: ompl
+    ompl:
+      iiwa_arm:
+        # Esplicito invece del default implicito di MoveIt.
+        default_planner_config: RRTConnectkConfigDefault
+    robot_description_kinematics:
+      iiwa_arm:
+        # Corso: 0.005 s. computeCartesianPath chiede un'IK ogni pochi mm: con 7 giunti
+        # e KDL 5 ms sono pochi (fallimenti -> fraction < 1).
+        kinematics_solver_timeout: 0.05

@@ -1,0 +1,84 @@
+<?xml version="1.0"?>
+<!--
+  SRDF dell'iiwa dell'officina (Step 4a).
+  Derivato da iiwa_description/srdf/iiwa_macro.srdf.xacro (repo del corso, NON modificato), con:
+  - NESSUN virtual_joint: nel nostro URDF la radice è già 'world' e la catena
+    world -> pedestal_link -> iiwa_base è fissa (nel corso: virtual_joint floating world -> iiwa_base);
+  - coppie del piedistallo (link nostro) in disable_collisions;
+  - pose nominate del progetto: home (= initial_positions.yaml del corso, posa allo spawn), observe.
+    La 'ready' del corso NON è riportata: joint_a4 = -2.356 rad (-135°) supera il ±120° dichiarato da KUKA per l'A4 dell'iiwa 14.
+  Stesso nome del gruppo del corso ('iiwa_arm') -> kinematics.yaml e ompl_planning.yaml del corso valgono così come sono.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="iiwa">
+
+  <xacro:arg name="prefix" default=""/>
+  <xacro:property name="p" value="$(arg prefix)"/>
+
+  <!-- Gruppo pianificabile: 7 giunti da iiwa_base a tool0 (faccia flangia). -->
+  <group name="iiwa_arm">
+    <chain base_link="${p}iiwa_base" tip_link="${p}tool0"/>
+  </group>
+
+  <!-- HOME = posa iniziale dello spawn (iiwa_description/config/initial_positions.yaml).
+       Misurato 26/11: tool0 in world (3.317, -0.373, 0.978), asse flangia orizzontale verso -x/-y:
+       fuori dal campo della camera fissa (y >= 0.27 all'altezza del pezzo). -->
+  <group_state name="home" group="iiwa_arm">
+    <joint name="${p}joint_a1" value="0.5"/>
+    <joint name="${p}joint_a2" value="-0.785"/>
+    <joint name="${p}joint_a3" value="0.0"/>
+    <joint name="${p}joint_a4" value="1.396"/>
+    <joint name="${p}joint_a5" value="0.0"/>
+    <joint name="${p}joint_a6" value="0.611"/>
+    <joint name="${p}joint_a7" value="0.0"/>
+  </group_state>
+
+  <!-- OBSERVE: per ora uguale a HOME (già fuori dal campo della camera, da confermare
+       sull'immagine /overhead_camera/image). Nome separato: se serve cambiarla, il codice non cambia. -->
+  <group_state name="observe" group="iiwa_arm">
+    <joint name="${p}joint_a1" value="0.5"/>
+    <joint name="${p}joint_a2" value="-0.785"/>
+    <joint name="${p}joint_a3" value="0.0"/>
+    <joint name="${p}joint_a4" value="1.396"/>
+    <joint name="${p}joint_a5" value="0.0"/>
+    <joint name="${p}joint_a6" value="0.611"/>
+    <joint name="${p}joint_a7" value="0.0"/>
+  </group_state>
+
+  <!-- Piedistallo (nostro): adiacente alla base, non raggiungibile da link_0/link_1. -->
+  <disable_collisions link1="pedestal_link" link2="${p}iiwa_base" reason="Adjacent"/>
+  <disable_collisions link1="pedestal_link" link2="${p}link_0" reason="Adjacent"/>
+  <disable_collisions link1="pedestal_link" link2="${p}link_1" reason="Never"/>
+
+  <!-- Copiate da iiwa_macro.srdf.xacro del corso. -->
+  <disable_collisions link1="${p}iiwa_base" link2="${p}link_0" reason="Adjacent"/>
+  <disable_collisions link1="${p}iiwa_base" link2="${p}link_1" reason="Never"/>
+  <disable_collisions link1="${p}iiwa_base" link2="${p}link_2" reason="Never"/>
+  <disable_collisions link1="${p}iiwa_base" link2="${p}link_3" reason="Never"/>
+  <disable_collisions link1="${p}link_0" link2="${p}link_1" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_0" link2="${p}link_2" reason="Never"/>
+  <disable_collisions link1="${p}link_0" link2="${p}link_3" reason="Never"/>
+  <disable_collisions link1="${p}link_0" link2="${p}link_4" reason="Never"/>
+  <disable_collisions link1="${p}link_1" link2="${p}link_2" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_1" link2="${p}link_3" reason="Never"/>
+  <disable_collisions link1="${p}link_1" link2="${p}link_4" reason="Never"/>
+  <disable_collisions link1="${p}link_1" link2="${p}link_5" reason="Never"/>
+  <disable_collisions link1="${p}link_1" link2="${p}link_6" reason="Never"/>
+  <disable_collisions link1="${p}link_1" link2="${p}link_7" reason="Never"/>
+  <disable_collisions link1="${p}link_2" link2="${p}link_3" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_2" link2="${p}link_4" reason="Never"/>
+  <disable_collisions link1="${p}link_2" link2="${p}link_5" reason="Never"/>
+  <disable_collisions link1="${p}link_2" link2="${p}link_6" reason="Never"/>
+  <disable_collisions link1="${p}link_2" link2="${p}link_7" reason="Never"/>
+  <disable_collisions link1="${p}link_3" link2="${p}link_4" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_3" link2="${p}link_5" reason="Never"/>
+  <disable_collisions link1="${p}link_3" link2="${p}link_6" reason="Never"/>
+  <disable_collisions link1="${p}link_3" link2="${p}link_7" reason="Never"/>
+  <disable_collisions link1="${p}link_4" link2="${p}link_5" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_4" link2="${p}link_6" reason="Never"/>
+  <disable_collisions link1="${p}link_4" link2="${p}link_7" reason="Never"/>
+  <disable_collisions link1="${p}link_5" link2="${p}link_6" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_5" link2="${p}link_7" reason="Never"/>
+  <disable_collisions link1="${p}link_6" link2="${p}link_7" reason="Adjacent"/>
+  <disable_collisions link1="${p}link_7" link2="${p}tool0" reason="Adjacent"/>
+
+</robot>
