@@ -26,6 +26,7 @@ setup(
             'workpiece_sdf = officina_sim.workpiece_sdf:main',
             'generate_aruco_textures = officina_sim.generate_aruco_textures:main',
             'check_workpiece_tags = officina_sim.check_workpiece_tags:main',
+            'cell_scene = officina_sim.cell_scene:main',
         ],
     },
 )

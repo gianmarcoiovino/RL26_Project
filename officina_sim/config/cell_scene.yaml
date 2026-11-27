@@ -1,0 +1,21 @@
+# Planning scene della cella iiwa (Step 4a.3).
+# La GEOMETRIA non sta qui: il nodo cell_scene la legge dagli SDF del mondo
+# (officina.sdf -> pose degli <include>; models/<nome>/model.sdf -> <collision>).
+# Qui solo QUALI modelli caricare e pochi parametri.
+cell_scene:
+  ros__parameters:
+    world_file: ""          # vuoto = officina_gazebo/worlds/officina.sdf
+    frame_id: world
+    # Modelli del mondo (nome dell'<include>) vicini al braccio (base in (4.0, 0.0), sbraccio ~1.1 m con tool).
+    # fra2mo NON c'è: è mobile, lo aggiunge l'orchestrator a docking avvenuto (Step 5).
+    models:
+      - workbench           # banco, morsa, vaschetta, pannello forato
+      - tool_rack           # rastrelliera con le tasche a U
+      - overhead_camera     # colonna, braccio e corpo della camera sopra il banco
+      - dock_tag            # stele del tag di docking (bassa, a ~1 m)
+      - cell_fence          # recinzione a L (pannello A a x 2.8)
+    # Pavimento: box sottile sotto la cella, impedisce traiettorie sotto z = 0.
+    add_floor: true
+    floor_center: [4.0, 0.0]
+    floor_size: [3.0, 3.0]
+    service_timeout: 30.0   # s (tempo reale) di attesa di /apply_planning_scene
