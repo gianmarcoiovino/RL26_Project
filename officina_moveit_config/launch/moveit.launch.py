@@ -91,4 +91,7 @@ def generate_launch_description():
                               description='Config RViz (default: quella del corso)'),
         move_group,
         rviz,
+        DeclareLaunchArgument('rviz_config',
+                              default_value=os.path.join(ours, 'rviz', 'officina_moveit.rviz'),
+                              description='Config RViz (MotionPlanning, frame world)'),
     ])

@@ -104,5 +104,23 @@
   <xacro:detachable_joint parent_link="$(arg prefix)link_7" child_model="tool_drill"
                           child_link="tool_drill_link" topic_prefix="/iiwa/tool_drill"/>
 
-
+  <!-- ===================== TCP dei tool (Step 4a.4) ===================== -->
+  <!-- Frame fissi figli di tool0 (faccia flangia), z uscente: valori dagli SDF dei tool
+       (officina_gazebo/models/tool_*/model.sdf, "TCP z = -0.100 / -0.102" nel frame del tool,
+       che ha z opposto a tool0). In Gazebo vengono fusi in link_7: nessun effetto sulla simulazione. -->
+  <xacro:property name="tcp_suction_offset" value="0.100"/>
+  <xacro:property name="tcp_drill_offset"   value="0.102"/>
+  <link name="$(arg prefix)tcp_suction"/>
+  <joint name="$(arg prefix)tool0-tcp_suction" type="fixed">
+    <parent link="$(arg prefix)tool0"/>
+    <child link="$(arg prefix)tcp_suction"/>
+    <origin xyz="0 0 ${tcp_suction_offset}" rpy="0 0 0"/>
+  </joint>
+  <link name="$(arg prefix)tcp_drill"/>
+  <joint name="$(arg prefix)tool0-tcp_drill" type="fixed">
+    <parent link="$(arg prefix)tool0"/>
+    <child link="$(arg prefix)tcp_drill"/>
+    <origin xyz="0 0 ${tcp_drill_offset}" rpy="0 0 0"/>
+  </joint>
+  
 </robot>

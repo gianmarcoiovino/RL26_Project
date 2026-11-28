@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>officina_manipulation</name>
+  <version>0.1.0</version>
+  <description>Manipolazione dell'iiwa dell'officina (C++, MoveGroupInterface): tool come attached collision object, pianificazione sul TCP del tool montato. Step 4a.4.</description>
+  <maintainer email="gianmarcoiovino@users.noreply.github.com">gianmarcoiovino</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>ament_index_cpp</depend>
+  <depend>moveit_ros_planning_interface</depend>
+  <depend>moveit_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>shape_msgs</depend>
+  <depend>eigen</depend>
+  <depend>tinyxml2_vendor</depend>
+
+  <!-- Runtime: SDF dei tool (geometria) e config MoveIt (SRDF, kinematics). -->
+  <exec_depend>officina_gazebo</exec_depend>
+  <exec_depend>officina_description</exec_depend>
+  <exec_depend>officina_moveit_config</exec_depend>
+  <exec_depend>iiwa_description</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
