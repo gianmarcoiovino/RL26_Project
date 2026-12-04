@@ -1,0 +1,37 @@
+# Collaudo dello Step 4a.5b (officina_manipulation/pick_place_test).
+# Presa diretta della lamiera con la flangia, Pilz PTP/LIN, pose assolute in world.
+# NB: workpiece_size, zone_a_xyz e command_interface arrivano dal launch (da workpiece.yaml):
+# non scriverli qui (i parametri per nome di nodo vincono su quelli del launch).
+pick_place_test:
+  ros__parameters:
+    planning_group: iiwa_arm
+    pose_frame: world
+    planning_time: 5.0            # [s]
+
+    # Presa diretta: DetachableJoint link_7 -> workpiece (xacro iiwa)
+    attach_link: link_7           # in Gazebo tool0 e' fuso in link_7
+    flange_frame: tool0           # end effector: faccia della flangia, z verso la lamiera
+    touch_links: [link_7, tool0]
+
+    # Zona B (area di lavoro), centro della SUPERFICIE della lamiera appoggiata (banco 0.80 + 0.03).
+    # La zona A (= fra2mo per ora) e' la posa di spawn in workpiece.yaml (bench_pose).
+    zone_b_xyz: [3.66, 0.60, 0.83]   # stessa distanza dalla base della zona A (~0.69 m)
+
+    grasp_clearance: 0.005        # [m] gioco flangia-lamiera alla presa (resta nel giunto saldato)
+    release_gap: 0.001            # [m] al rilascio la lamiera resta 1 mm sopra il banco
+    approach_dz: 0.10             # [m] quota delle pose "sopra" rispetto alla presa
+    wait_s: 5.0                   # [s sim] attesa tra rilascio e ripresa (Step 5b: visione)
+
+    # Movimenti (Pilz Industrial Motion Planner)
+    pilz_pipeline: pilz           # nome in iiwa_description/moveit2/planning_pipelines_config.yaml
+    transfer_pipeline: pilz       # pilz = PTP ripetibile | ompl = RRTConnect (aggira ostacoli)
+    ptp_velocity_scaling: 0.2
+    ptp_acceleration_scaling: 0.2
+    lin_velocity_scaling: 0.1
+    lin_acceleration_scaling: 0.1
+    settle_time: 0.3              # [s sim] attesa prima di pianificare e prima di misurare
+    joint_limit_margin: 0.35      # [rad] ~20 deg: IK delle pose "sopra" lontana dai finecorsa
+
+    # Verifica e log
+    max_pos_err_mm: 1.0           # soglia sull'errore finale dei LIN
+    csv_path: "~/ros2_ws/src/officina_project/logs/step4a5b_pick_place.csv"

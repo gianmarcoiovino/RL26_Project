@@ -96,13 +96,22 @@
     namespace="$(arg namespace)"
     prefix="$(arg prefix)"/>
 
-  <!-- ===================== Cambio utensile (Step 3b) ===================== -->
-  <!-- Giunti fissi link_7 (parent) -> tool (child), comandati via topic attach/detach. -->
   <xacro:include filename="$(find officina_description)/urdf/detachable_joint.xacro"/>
+
+  <!-- ===================== Cambio utensile (Step 3b) ===================== -->
+  <!-- SOSPESO il 04/12 (decisione A: presa diretta della lamiera, tool come estensione).
+       Giunti fissi link_7 (parent) -> tool (child), comandati via topic attach/detach.
   <xacro:detachable_joint parent_link="$(arg prefix)link_7" child_model="tool_suction"
                           child_link="tool_suction_link" topic_prefix="/iiwa/tool_suction"/>
   <xacro:detachable_joint parent_link="$(arg prefix)link_7" child_model="tool_drill"
                           child_link="tool_drill_link" topic_prefix="/iiwa/tool_drill"/>
+  -->
+
+  <!-- ===================== Presa diretta della lamiera (Step 4a.5b) ===================== -->
+  <!-- Giunto fisso link_7 (flangia) -> lamiera: la "presa" senza tool.
+       Nasce agganciato allo spawn della lamiera: props_manager lo sgancia (initial_detach). -->
+  <xacro:detachable_joint parent_link="$(arg prefix)link_7" child_model="workpiece"
+                          child_link="workpiece_link" topic_prefix="/iiwa/workpiece"/>
 
   <!-- ===================== TCP dei tool (Step 4a.4) ===================== -->
   <!-- Frame fissi figli di tool0 (faccia flangia), z uscente: valori dagli SDF dei tool

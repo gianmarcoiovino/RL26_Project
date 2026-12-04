@@ -13,7 +13,8 @@ props_manager:
     # Tool nella rastrelliera (tool_rack in (4.55, 0.05), yaw 0; slot a y -0.13 / +0.13
     # nel modello). Il colletto del tool appoggia sul bordo della tasca a U, a z 0.66;
     # l'origine del tool è 0.070 m sopra il fondo del colletto.
-    tool_names: [tool_suction, tool_drill]
+    # SOSPESO il 04/12 (decisione A): riga commentata = nessun tool spawnato.
+    # tool_names: [tool_suction, tool_drill]
     tool_suction_slot: [4.55, -0.08, 0.66, 0.0]   # x y z_bordo_tasca yaw
     tool_drill_slot:   [4.55,  0.18, 0.66, 0.0]
     tool_collar_offset: 0.070
@@ -27,5 +28,6 @@ props_manager:
       - /fra2mo/clamp/detach
       - /iiwa/tool_suction/detach
       - /iiwa/tool_drill/detach
+      - /iiwa/workpiece/detach           # presa diretta (4a.5b): nasce agganciata allo spawn
     # riagganciato solo con workpiece_location:=fra2mo
     clamp_attach_topic: /fra2mo/clamp/attach

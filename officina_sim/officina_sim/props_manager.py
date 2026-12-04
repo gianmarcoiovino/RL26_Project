@@ -52,13 +52,14 @@ class PropsManager(Node):
         p('settle_time', 0.5)
         p('fra2mo_base_frame', 'base_footprint')
         p('fra2mo_deck_frame', 'deck_link')
-        p('tool_names', ['tool_suction', 'tool_drill'])
+        p('tool_names', [''])        # [''] = nessun tool (riga commentata in props.yaml)
         p('tool_suction_slot', [4.55, -0.08, 0.66, 0.0])
         p('tool_drill_slot', [4.55, 0.18, 0.66, 0.0])
         p('tool_collar_offset', 0.070)
         p('tool_clearance', 0.001)
         p('initial_detach', ['/tool_suction/workpiece/detach', '/fra2mo/clamp/detach',
-                             '/iiwa/tool_suction/detach', '/iiwa/tool_drill/detach'])
+                             '/iiwa/tool_suction/detach', '/iiwa/tool_drill/detach',
+                             '/iiwa/workpiece/detach'])
         p('clamp_attach_topic', '/fra2mo/clamp/attach')
         p('workpiece_config', '')
         p('workpiece_location', 'fra2mo')     # fra2mo | bench
@@ -173,6 +174,8 @@ class PropsManager(Node):
 
         collar, clr = self.gp('tool_collar_offset'), self.gp('tool_clearance')
         for tool in self.gp('tool_names'):
+            if not tool:
+                continue
             sx, sy, sz, syaw = self.gp(f'{tool}_slot')
             self.spawn(tool, os.path.join(self.models_dir, tool, 'model.sdf'),
                        sx, sy, sz + collar + clr, syaw)

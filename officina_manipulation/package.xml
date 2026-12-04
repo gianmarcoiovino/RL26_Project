@@ -22,6 +22,7 @@
 
   <!-- Runtime: SDF dei tool (geometria) e config MoveIt (SRDF, kinematics). -->
   <exec_depend>officina_gazebo</exec_depend>
+  <exec_depend>officina_sim</exec_depend>        <!-- workpiece.yaml (4a.5b) -->
   <exec_depend>officina_description</exec_depend>
   <exec_depend>officina_moveit_config</exec_depend>
   <exec_depend>iiwa_description</exec_depend>

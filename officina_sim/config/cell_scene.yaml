@@ -10,7 +10,7 @@ cell_scene:
     # fra2mo NON c'è: è mobile, lo aggiunge l'orchestrator a docking avvenuto (Step 5).
     models:
       - workbench           # banco, morsa, vaschetta, pannello forato
-      - tool_rack           # rastrelliera con le tasche a U
+      # - tool_rack           # SOSPESO il 04/12 (decisione A): rastrelliera tool
       - overhead_camera     # colonna, braccio e corpo della camera sopra il banco
       - dock_tag            # stele del tag di docking (bassa, a ~1 m)
       - cell_fence          # recinzione a L (pannello A a x 2.8)

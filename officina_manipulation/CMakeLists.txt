@@ -47,11 +47,26 @@ target_link_libraries(tool_change_test tool_geometry cartesian_move)
 ament_target_dependencies(tool_change_test rclcpp ament_index_cpp moveit_ros_planning_interface
   moveit_msgs geometry_msgs std_msgs)
 
-install(TARGETS tool_geometry cartesian_move
+# Libreria (4a.5b): Pilz PTP/LIN + IK deterministica dal seme + errore finale su CSV.
+add_library(arm_motion src/arm_motion.cpp)
+target_compile_features(arm_motion PUBLIC cxx_std_17)
+target_include_directories(arm_motion PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+ament_target_dependencies(arm_motion rclcpp moveit_core moveit_ros_planning_interface geometry_msgs)
+target_link_libraries(arm_motion Eigen3::Eigen)
+
+# Collaudo dello Step 4a.5b: presa diretta della lamiera e pick&place sul banco.
+add_executable(pick_place_test src/pick_place_test.cpp)
+target_link_libraries(pick_place_test arm_motion)
+ament_target_dependencies(pick_place_test rclcpp moveit_ros_planning_interface moveit_msgs
+  geometry_msgs shape_msgs std_msgs)
+
+install(TARGETS tool_geometry cartesian_move arm_motion
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin)
-install(TARGETS moveit_test tool_change_test DESTINATION lib/${PROJECT_NAME})
+install(TARGETS moveit_test tool_change_test pick_place_test DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 

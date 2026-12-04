@@ -19,6 +19,7 @@ ATTACH_TOPICS = [
     '/iiwa/tool_drill/attach', '/iiwa/tool_drill/detach',
     '/tool_suction/workpiece/attach', '/tool_suction/workpiece/detach',
     '/fra2mo/clamp/attach', '/fra2mo/clamp/detach',
+    '/iiwa/workpiece/attach', '/iiwa/workpiece/detach',     # presa diretta (4a.5b)
 ]
 
 
