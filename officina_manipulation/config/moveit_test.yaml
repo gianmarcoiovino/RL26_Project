@@ -5,8 +5,8 @@ moveit_test:
     pose_frame: world
     planning_time: 10.0          # [s]
     planning_attempts: 3
-    velocity_scaling: 1.0       # rispetto ai limiti di iiwa_joint_limits.yaml
-    acceleration_scaling: 1.0
+    velocity_scaling: 0.5       # rispetto ai limiti di iiwa_joint_limits.yaml
+    acceleration_scaling: 0.5
 
     # Tool come attached collision object (geometria da officina_gazebo/models/<tool>/model.sdf)
     attach_link: link_7          # in Gazebo tool0 è fuso in link_7 (parent dei DetachableJoint)
