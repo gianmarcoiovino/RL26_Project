@@ -1,83 +1,53 @@
 #!/bin/bash
+# Avvia il container del progetto senza wizard.
+#
+# Uso:  ./docker_run_container.sh [IMAGE_NAME] [CONTAINER_NAME] [HOST_SRC_DIR]
+#   default: project-img  project-img_cont  <cartella che contiene officina_project>
+#
+# La cartella montata si ricava dalla posizione dello script:
+#   <HOST_SRC_DIR>/officina_project/project_docker/docker_run_container.sh
+#   => <HOST_SRC_DIR>  ->  /home/user/ros2_ws/src  nel container
+# Così funziona da qualunque directory e su qualunque PC che cloni il repo.
 
-if [[ ( $@ == "--help") ||  $@ == "-h" ]]
-then 
-	echo "Usage: $0 [IMAGE_NAME] [CONTAINER_NAME] [FOLDER_NAME]"
-else
-	if [[ ($# -eq 0 ) ]]
-	then 
-		echo "No arguments specified, using wizard mode!"
-
-		echo "Select the docker image ..."
-		
-		images_nr=$(docker image ls -a | wc -l)
-		if [[ $images_nr == 1 ]]
-		then
-			echo "[ERROR] No docker images available, exiting..."
-			exit 0
-		fi
-	
-		i=1
-		for c in $(docker image ls -a --format '{{.Repository}}')
-		do
-			echo $i $c
-			i=$(( $i + 1 ))
-		done
-
-		read image_index
-		i=1
-		valid_index=0
-		for c in $(docker image ls -a --format '{{.Repository}}')
-		do
-			if [[ $i -eq $image_index ]]
-			then
-				img_name=$c
-				valid_index=1
-			fi
-			i=$(( $i + 1 ))
-		done
-		if [[ $valid_index -eq 0 ]]
-		then
-			echo "[ERROR] Index not valid, exiting ..."
-			exit 0
-		fi
-
-		echo "You selected the docker image:" $img_name
-
-		echo "Enter the container name ... [IMG_NAME_cont]"
-		read container_name
-		if [[ ($container_name == "") ]]
-		then
-			cont_name=$img_name"_cont"
-		else
-			cont_name=$container_name
-		fi
-		echo "The container name is:" $cont_name
-
-		echo "Enter the folder name ... [~/IMG_NAME_fold]"
-		read folder_name
-		if [[ ($folder_name == "") ]]
-		then
-			fold_name=$img_name"_fold"
-		else
-			fold_name=$folder_name
-		fi
-		echo "The folder name is:" $fold_name
-
-	else
-		img_name=$1
-		cont_name=$2
-		fold_name=$3
-	fi 	
-
-	if [ ! -d /home/$USER/$fold_name ] 
-	then
-		echo "[WARNING] devel folder doesn't exists, creating a new one"
-		mkdir -p /home/$USER/$fold_name
-		#exit 0
-	fi
-
-	xhost +local:root
-	docker run --privileged --rm -it --name=$cont_name --net=host --env="DISPLAY=$DISPLAY" --volume="/tmp/.X11-unix:/tmp/.X11-unix:ro" --volume=/home/$USER/$fold_name:/home/user/ros2_ws/src $img_name
-	xhost -local:root
+if [[ "$1" == "--help" || "$1" == "-h" ]]; then
+	echo "Usage: $0 [IMAGE_NAME] [CONTAINER_NAME] [HOST_SRC_DIR]"
+	exit 0
 fi
+
+SCRIPT_DIR="$(cd "$(dirname "$(realpath "$0")")" && pwd)"   # .../officina_project/project_docker
+PROJECT_DIR="$(dirname "$SCRIPT_DIR")"                        # .../officina_project
+DEFAULT_SRC_DIR="$(dirname "$PROJECT_DIR")"                   # .../RL26project
+
+img_name="${1:-project-img}"
+cont_name="${2:-${img_name}_cont}"
+src_dir="$(realpath -m "${3:-$DEFAULT_SRC_DIR}")"
+
+# Controlli
+if ! docker image inspect "$img_name" > /dev/null 2>&1; then
+	echo "[ERROR] Immagine '$img_name' non trovata. Costruiscila con ./docker_build_image.sh"
+	exit 1
+fi
+if [ ! -d "$src_dir" ]; then
+	echo "[ERROR] Cartella '$src_dir' inesistente"
+	exit 1
+fi
+
+# Se il container è già attivo, apri solo una nuova shell (come docker_connect.sh)
+if [ "$(docker container inspect -f '{{.State.Running}}' "$cont_name" 2>/dev/null)" == "true" ]; then
+	echo "Container '$cont_name' già attivo: apro un nuovo terminale"
+	exec docker container exec -it "$cont_name" bash
+fi
+
+echo "Immagine : $img_name"
+echo "Container: $cont_name"
+echo "Mount    : $src_dir  ->  /home/user/ros2_ws/src"
+
+xhost +local:root > /dev/null
+docker run --privileged --rm -it \
+	--name="$cont_name" \
+	--net=host \
+	--env="DISPLAY=$DISPLAY" \
+	--volume="/tmp/.X11-unix:/tmp/.X11-unix:ro" \
+	--volume="$src_dir:/home/user/ros2_ws/src" \
+	"$img_name"
+xhost -local:root > /dev/null

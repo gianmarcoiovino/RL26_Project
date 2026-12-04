@@ -1,5 +1,14 @@
 #!/bin/bash
 
+# Senza argomenti usa il container del progetto; "-w" riattiva il wizard
+if [[ ($# -eq 0 ) ]]
+then
+	set -- project-img_cont
+elif [[ "$1" == "-w" ]]
+then
+	shift
+fi
+
 if [[ ($# -eq 0 ) ]]
 then
 	echo "Select the container to start ... "
