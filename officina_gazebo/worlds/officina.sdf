@@ -86,7 +86,9 @@
 
     <!-- ===================== Stazione di lavoro (cella iiwa) ===================== -->
     <include><uri>model://workbench</uri><name>workbench</name><pose>4.0 0.85 0 0 0 0</pose></include>
+    <!-- SOSPESO il 04/12 (decisione A): rastrelliera tool
     <include><uri>model://tool_rack</uri><name>tool_rack</name><pose>4.55 0.05 0 0 0 0</pose></include>
+    -->
     <!-- Solo yaw ammesso su questa include: il launch ne ricava il TF della camera. -->
     <include><uri>model://overhead_camera</uri><name>overhead_camera</name><pose>4.0 0.70 0 0 0 0</pose></include>
     <include><uri>model://dock_tag</uri><name>dock_tag</name><pose>4.80 -0.60 0 0 0 0</pose></include>

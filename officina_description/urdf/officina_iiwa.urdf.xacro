@@ -90,9 +90,21 @@
     initial_positions_file="$(arg initial_positions_file)"
     use_sim="$(arg use_sim)" use_fake_hardware="$(arg use_fake_hardware)"/>
 
-  <xacro:iiwa_gazebo
+  <!--<xacro:iiwa_gazebo
     runtime_config_package="$(arg runtime_config_package)"
     controllers_file="$(arg controllers_file)"
+    namespace="$(arg namespace)"
+    prefix="$(arg prefix)"/>-->
+
+  <!-- Step 4a.6: in effort il file dei controller cambia da solo (JointGroupEffortController,
+       il PD con compensazione di gravita' e' il nodo officina_control/pd_gravity_controller).
+       Cosi' basta l'argomento command_interface gia' presente in spawn, moveit e test. -->
+  <xacro:property name="ctrl_file"
+    value="${'iiwa_controllers_effort.yaml' if '$(arg command_interface)' == 'effort' else '$(arg controllers_file)'}"/>
+
+  <xacro:iiwa_gazebo
+    runtime_config_package="$(arg runtime_config_package)"
+    controllers_file="${ctrl_file}"
     namespace="$(arg namespace)"
     prefix="$(arg prefix)"/>
 

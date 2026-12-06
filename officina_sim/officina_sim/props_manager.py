@@ -16,6 +16,21 @@ Sequenza (deterministica, niente timer "a occhio"):
   6. attende che la lamiera si appoggi e riaggancia il morsetto fra2mo -> lamiera
      (solo con workpiece_location:=fra2mo), alla posa di appoggio reale;
   7. pubblica /officina/sim_ready = True (latched) per l'orchestrator.
+  
+  
+Props = "oggetti di scena", come nel teatro. Sono gli oggetti mobili che non sono robot e non fanno parte del mondo fisso (pareti, banco, camera): oggi la lamiera (workpiece), più i due tool, che per ora sono disattivati. Non stanno in officina.sdf perché vanno creati dopo i robot e in un punto che dipende dalla prova, cioè sul fra2mo o sul banco.
+
+props_manager è il nodo Python (officina_sim/officina_sim/props_manager.py, parametri in config/props.yaml, avviato da props.launch.py dentro scene.launch.py). Prepara lo stato iniziale della scena in un ordine fisso:
+
+Attende il braccio in tenuta: il controller active e, in effort (4a.6), anche ~/holding del PD. Serve perché il DetachableJoint link_7 → workpiece nasce agganciato: se il braccio si muove, trascina la lamiera.
+Crea i tool, oggi nessuno (tool_names commentato).
+Calcola la posa della lamiera: sul fra2mo la ricava dal TF base_footprint → deck_link, sul banco usa la zona A (workpiece_location:=fra2mo | bench).
+Crea la lamiera in Gazebo, generando il suo SDF da workpiece.yaml.
+Aspetta 0.5 s simulati e poi sgancia tutti i DetachableJoint (initial_detach), perché in Fortress nascono tutti agganciati.
+Riaggancia il morsetto fra2mo → lamiera, se la lamiera è sul fra2mo.
+Pubblica /officina/sim_ready = true (latched) e resta vivo: chi parte dopo, come il test o in futuro l'orchestrator, sa che la scena è pronta.
+
+Perché serve: dà una scena di partenza sempre uguale e deterministica, con eventi in ordine invece di attese "a occhio", e tiene in un solo nodo tutta la logica di spawn e agganci iniziali.
 """
 import math
 import os
@@ -47,7 +62,12 @@ class PropsManager(Node):
         super().__init__('props_manager')
         p = self.declare_parameter
         p('world', 'officina')
-        p('wait_controller', 'iiwa_arm_trajectory_controller')
+        # p('wait_controller', 'iiwa_arm_trajectory_controller')
+        
+        p('wait_controller', ['iiwa_arm_trajectory_controller', 'iiwa_effort_controller'])
+        p('effort_controller', 'iiwa_effort_controller')          # 4a.6
+        p('holding_topic', '/pd_gravity_controller/holding')     # 4a.6
+        
         p('controller_manager', '/controller_manager')
         p('settle_time', 0.5)
         p('fra2mo_base_frame', 'base_footprint')
@@ -91,22 +111,45 @@ class PropsManager(Node):
 
     # ------------------------------------------------------------------ passi
     def wait_controller_active(self, timeout=120.0):
-        name = self.gp('wait_controller')
+        """Attende il primo controller del braccio active tra quelli di wait_controller.
+
+        In effort (4a.6) attende anche /pd_gravity_controller/holding: allo spawn il braccio
+        cade (coppia 0) finché il PD non lo riporta in home, e la lamiera nasce saldata a link_7.
+        """
+        names = list(self.gp('wait_controller'))
         cli = self.create_client(ListControllers,
                                  self.gp('controller_manager') + '/list_controllers')
-        self.get_logger().info(f'attendo il controller "{name}" active...')
+        self.get_logger().info(f'attendo uno dei controller {names} active...')
         t0 = time.monotonic()
-        while rclpy.ok():
+        active = None
+        while rclpy.ok() and active is None:
             if cli.wait_for_service(timeout_sec=1.0):
                 fut = cli.call_async(ListControllers.Request())
                 rclpy.spin_until_future_complete(self, fut, timeout_sec=2.0)
                 res = fut.result()
-                if res and any(c.name == name and c.state == 'active' for c in res.controller):
-                    self.get_logger().info(f'"{name}" active')
-                    return
-            if time.monotonic() - t0 > timeout:
-                raise TimeoutError(f'controller "{name}" non active dopo {timeout:.0f} s')
-            time.sleep(0.5)
+                if res:
+                    active = next((c.name for c in res.controller
+                                   if c.name in names and c.state == 'active'), None)
+            if active is None:
+                if time.monotonic() - t0 > timeout:
+                    raise TimeoutError(f'nessuno dei controller {names} active dopo {timeout:.0f} s')
+                time.sleep(0.5)
+        self.get_logger().info(f'"{active}" active')
+
+        if active == self.gp('effort_controller'):
+            topic = self.gp('holding_topic')
+            holding = []
+            latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                                 reliability=ReliabilityPolicy.RELIABLE)
+            sub = self.create_subscription(Bool, topic, lambda m: holding.append(m.data), latched)
+            self.get_logger().info(f'effort: attendo {topic} (braccio fermo in home)...')
+            self.spin_until(lambda: any(holding), timeout, topic)
+            self.destroy_subscription(sub)
+            self.get_logger().info('braccio in tenuta')
+
+
+
+
 
     def workpiece_pose(self, cfg):
         lx, ly, lz = cfg['size']

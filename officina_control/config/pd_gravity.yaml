@@ -1,0 +1,32 @@
+# PD con compensazione di gravita' g(q_d) (Step 4a.6), nodo officina_control/pd_gravity_controller.
+#   tau = Kp (q_d - q) - Kd qdot + g(q_d)
+# NB: initial_target arriva dal launch (initial_positions.yaml del corso): non scriverlo qui
+# (i parametri per nome di nodo vincono su quelli del launch).
+pd_gravity_controller:
+  ros__parameters:
+    # Stesso ordine di iiwa_controllers_effort.yaml (ordine del vettore di coppie).
+    joints: [joint_a1, joint_a2, joint_a3, joint_a4, joint_a5, joint_a6, joint_a7]
+    base_link: world           # gravita' (0, 0, -9.81) in world
+    tip_link: tool0
+    command_topic: /iiwa_effort_controller/commands
+
+    # Guadagni PROVVISORI (taratura al 4a.6.2). Criterio iniziale: Kp = J wn^2, Kd = 2 J wn
+    # (zeta = 1), J = inerzia vista dal giunto stimata dall'URDF; vincoli:
+    #  - Kp_i > alfa (gravity_check) per ogni giunto: condizione di stabilita';
+    #  - Kd_i * dt / J_i << 2 con dt = 2 ms (500 Hz): polso con Kd piccolo.
+    kp: [800.0, 1500.0, 600.0, 1000.0, 300.0, 300.0, 150.0]   # [Nm/rad]
+    kd: [ 80.0,  120.0,  20.0,   50.0,   8.0,   8.0,   2.0]   # [Nm s/rad]
+    effort_limit_scale: 1.0    # saturazione = scala x coppia massima dell'URDF (320/320/176/176/110/40/40)
+
+    # Lamiera agganciata alla flangia (decisione 7): massa da workpiece.yaml (0.5 kg);
+    # baricentro in tool0: z = grasp_clearance (0.005, pick_place_test.yaml) + spessore/2 (0.015).
+    payload_mass: 0.5
+    payload_com: [0.0, 0.0, 0.020]
+    attach_topic: /iiwa/workpiece/attach
+    detach_topic: /iiwa/workpiece/detach
+
+    # ~/holding = true quando |q_d - q| < pos_tol e |qdot| < vel_tol (tutti i giunti) per
+    # holding_time s simulati di fila (allo spawn il braccio e' in home ma sta gia' cadendo)
+    holding_pos_tol: 0.01      # [rad]
+    holding_vel_tol: 0.05      # [rad/s]
+    holding_time: 1.0          # [s]

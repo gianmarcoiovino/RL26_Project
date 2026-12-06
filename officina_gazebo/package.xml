@@ -19,6 +19,7 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>xacro</exec_depend>
   <exec_depend>officina_description</exec_depend>
+  <exec_depend>officina_control</exec_depend>        <!-- pd_gravity_controller (4a.6, effort) -->
 
   <export>
     <build_type>ament_cmake</build_type>

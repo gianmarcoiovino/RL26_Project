@@ -12,6 +12,7 @@ pubblica /robot_description, che collide con quello del fra2mo. Qui:
 I TF di entrambi vanno su /tf e /tf_static (i broadcaster tf2 usano nomi assoluti).
 """
 import os
+import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -25,6 +26,7 @@ WORLD_NAME = 'officina'
 
 
 def _iiwa(context):
+        
     xacro_file = os.path.join(get_package_share_directory('officina_description'),
                               'urdf', 'officina_iiwa.urdf.xacro')
     description = ParameterValue(Command([
@@ -41,6 +43,12 @@ def _iiwa(context):
 
     jsb = Node(package='controller_manager', executable='spawner', output='screen',
                arguments=['joint_state_broadcaster', '--controller-manager', '/controller_manager'])
+               
+               
+    """ aggiunto con controllo in effort"""
+    if LaunchConfiguration('command_interface').perform(context) == 'effort':
+        return _iiwa_effort(rsp, spawn, jsb)
+        
 
     arm = Node(package='controller_manager', executable='spawner', output='screen',
                arguments=[LaunchConfiguration('iiwa_controller'),
@@ -52,6 +60,37 @@ def _iiwa(context):
         RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=[jsb])),
         RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=[arm])),
     ]
+    
+    """ aggiunto con controllo in effort"""
+
+def _iiwa_effort(rsp, spawn, jsb):
+    """Step 4a.6: iiwa in effort = JointGroupEffortController + PD con g(q_d) (nodo nostro).
+
+    In effort, finché nessuno comanda, la coppia è 0 e il braccio cade: i due spawner partono
+    insieme subito dopo lo spawn (non in sequenza) e il PD è già in ascolto. Il target iniziale
+    del PD è la HOME del corso (initial_positions.yaml), la stessa posa dello spawn.
+    """
+    pd_config = os.path.join(get_package_share_directory('officina_control'),
+                             'config', 'pd_gravity.yaml')
+    with open(pd_config) as f:
+        joints = yaml.safe_load(f)['pd_gravity_controller']['ros__parameters']['joints']
+    with open(os.path.join(get_package_share_directory('iiwa_description'),
+                           'config', 'initial_positions.yaml')) as f:
+        home = yaml.safe_load(f)['initial_positions']
+
+    pd = Node(package='officina_control', executable='pd_gravity_controller',
+              name='pd_gravity_controller', output='screen',
+              parameters=[pd_config, {'use_sim_time': True,
+                                      'initial_target': [float(home[j]) for j in joints]}])
+
+    arm = Node(package='controller_manager', executable='spawner', output='screen',
+               arguments=['iiwa_effort_controller', '--controller-manager', '/controller_manager'])
+
+    return [
+        rsp, spawn, pd,
+        RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=[jsb, arm])),
+    ]
+
 
 
 def _fra2mo(context):

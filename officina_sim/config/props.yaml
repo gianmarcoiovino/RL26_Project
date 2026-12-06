@@ -2,7 +2,22 @@
 props_manager:
   ros__parameters:
     world: officina
-    wait_controller: iiwa_arm_trajectory_controller   # spawn solo con il braccio già in tenuta
+    # wait_controller: iiwa_arm_trajectory_controller   # spawn solo con il braccio già in tenuta
+    
+    
+    
+    # Spawn solo con il braccio già in tenuta: si aspetta il primo controller active tra questi
+    # (position: JTC; effort: JointGroupEffortController, Step 4a.6).
+    wait_controller: [iiwa_arm_trajectory_controller, iiwa_effort_controller]
+    # Solo in effort: allo spawn il braccio cade finché il PD non lo riporta in home;
+    # la lamiera nasce agganciata a link_7, quindi si aspetta anche "holding" dal PD.
+    effort_controller: iiwa_effort_controller
+    holding_topic: /pd_gravity_controller/holding    
+    
+    
+    
+    
+    
     controller_manager: /controller_manager
     settle_time: 0.5        # [s simulati] attesa dopo spawn / sganci
 
