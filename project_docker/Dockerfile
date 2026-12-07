@@ -1,9 +1,5 @@
 FROM osrf/ros:humble-desktop
 
-#Uncomment the following line if you get the "release file is not valid yet" error during apt-get
-#	(solution from: https://stackoverflow.com/questions/63526272/release-file-is-not-valid-yet-docker)
-#RUN echo "Acquire::Check-Valid-Until \"false\";\nAcquire::Check-Date \"false\";" | cat > /etc/apt/apt.conf.d/10no--check-valid-until
-
 #Install essential
 RUN apt-get update && apt-get install -y
 
@@ -57,7 +53,7 @@ RUN apt-get install -y ros-humble-xacro \
 RUN apt-get update && apt-get install -y \
     ros-humble-ros-gz
 
-# SLAM, Nav2, ArUco (list from the CW3 PDF) + packages needed by the ros2_fra2mo repo
+# SLAM, Nav2, ArUco (CW3 PDF) 
 RUN apt-get install -y \
     ros-humble-slam-toolbox \
     ros-humble-nav2-bringup \
@@ -73,6 +69,19 @@ RUN apt-get install -y \
     ros-humble-robot-localization \
     ros-humble-joint-state-publisher
 # ----------------------------------------------
+
+# ---------------- Progetto: ros2_control + MoveIt 2 (Step 4a) ----------------
+RUN apt-get update && apt-get install -y \
+    ros-humble-ros2-control \
+    ros-humble-ros2-controllers \
+    ros-humble-ign-ros2-control \
+    ros-humble-moveit \
+    ros-humble-moveit-configs-utils \
+    ros-humble-moveit-ros-visualization \
+    ros-humble-moveit-simple-controller-manager \
+    ros-humble-moveit-planners-ompl
+# ------------------------------------------------------------------------------
+
 USER user
 
 #Clean image
