@@ -18,7 +18,6 @@
   <depend>shape_msgs</depend>
   <depend>std_msgs</depend>
   <depend>eigen</depend>
-  <depend>tinyxml2_vendor</depend>
 
   <!-- Runtime: SDF dei tool (geometria) e config MoveIt (SRDF, kinematics). -->
   <exec_depend>officina_gazebo</exec_depend>
