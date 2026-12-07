@@ -19,6 +19,10 @@
 
   <!-- Runtime: il controller che riceve le coppie (caricato dal controller_manager in Gazebo). -->
   <exec_depend>effort_controllers</exec_depend>
+  <!-- Runtime: script di taratura pd_step_test.py (4a.6.2). -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

@@ -35,9 +35,11 @@ public:
   std::size_t size() const {return joints_.size();}
   const std::vector<JointInfo> & joints() const {return joints_;}
 
-  // Carico rigidamente agganciato al tip: massa [kg], baricentro nel frame del tip [m].
-  // mass <= 0 toglie il carico.
-  void setPayload(double mass, const Eigen::Vector3d & com_in_tip);
+  // Carico rigidamente agganciato al tip: massa [kg], baricentro nel frame del tip [m],
+  // momenti d'inerzia principali nel baricentro [kg m^2] (assi di tool0; non entrano in g(q),
+  // servono solo a B(q)). mass <= 0 toglie il carico.
+  void setPayload(double mass, const Eigen::Vector3d & com_in_tip,
+                  const Eigen::Vector3d & inertia_diag = Eigen::Vector3d::Zero());
   double payloadMass() const {return payload_mass_;}
 
   // g(q) [Nm], q nell'ordine dei giunti della catena (joints()).
@@ -45,6 +47,10 @@ public:
 
   // dg/dq per differenze finite centrali (serve per alfa = max ||dg/dq||).
   Eigen::MatrixXd gravityJacobian(const Eigen::VectorXd & q, double h = 1e-6);
+
+  // B(q): matrice d'inerzia nello spazio dei giunti [kg m^2] (4a.6.2: B_ii = inerzia vista dal
+  // giunto i, per scegliere e verificare Kp e Kd).
+  Eigen::MatrixXd massMatrix(const Eigen::VectorXd & q);
 
 private:
   void rebuildSolver();
@@ -55,6 +61,7 @@ private:
   std::vector<JointInfo> joints_;
   double payload_mass_{0.0};
   Eigen::Vector3d payload_com_{Eigen::Vector3d::Zero()};
+  Eigen::Vector3d payload_inertia_{Eigen::Vector3d::Zero()};
 };
 
 }  // namespace officina_control

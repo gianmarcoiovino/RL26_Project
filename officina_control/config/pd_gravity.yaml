@@ -10,12 +10,16 @@ pd_gravity_controller:
     tip_link: tool0
     command_topic: /iiwa_effort_controller/commands
 
-    # Guadagni PROVVISORI (taratura al 4a.6.2). Criterio iniziale: Kp = J wn^2, Kd = 2 J wn
-    # (zeta = 1), J = inerzia vista dal giunto stimata dall'URDF; vincoli:
-    #  - Kp_i > alfa (gravity_check) per ogni giunto: condizione di stabilita';
-    #  - Kd_i * dt / J_i << 2 con dt = 2 ms (500 Hz): polso con Kd piccolo.
-    kp: [800.0, 1500.0, 600.0, 1000.0, 300.0, 300.0, 150.0]   # [Nm/rad]
-    kd: [ 80.0,  120.0,  20.0,   50.0,   8.0,   8.0,   2.0]   # [Nm s/rad]
+    # Guadagni tarati al 4a.6.2 (pd_step_test "finali4": 14/14 gradini da 0.1 rad).
+    # Vincoli (gravity_check; J_i = B_ii(q) in home, sopra A, gradino a2; ritardo misurato d = 1):
+    #  - Kp_i > alfa_i per giunto (a7: alfa_i = 0, Kp 26 < alfa unico 53);
+    #  - zeta >= 0.7 con la lamiera: Kp <= Kd^2 / (4 zeta^2 J_max);
+    #  - PM >= 45 deg con tau_e = 1.5 T = 3 ms (ZOH + 1 ciclo di ritardo via topic);
+    #  - anello di velocita' accoppiato: rho = T max eig(B^-1 Kd) <= 0.6 (limite 1 con d = 1);
+    #    a1-a3-a5 quasi allineati: un modo leggero vede la somma dei Kd (con rho 1.008 a2 oscillava);
+    #  - |tau| <= 0.8 tau_max sul gradino (20 % libero per la lamiera).
+    kp: [1600.0, 2000.0, 240.0, 1100.0, 95.0, 54.0, 26.0]   # [Nm/rad]
+    kd: [  83.0,  100.0,  17.0,   36.0,  3.4,  2.2,  0.9]   # [Nm s/rad]
     effort_limit_scale: 1.0    # saturazione = scala x coppia massima dell'URDF (320/320/176/176/110/40/40)
 
     # Lamiera agganciata alla flangia (decisione 7): massa da workpiece.yaml (0.5 kg);

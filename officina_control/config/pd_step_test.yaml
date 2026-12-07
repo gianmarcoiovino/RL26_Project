@@ -1,0 +1,29 @@
+# pd_step_test (Step 4a.6.2): gradini di taratura del PD con compensazione di gravita'.
+# Kp, Kd, giunti e home si leggono dal nodo PD (quelli in uso); limiti e coppie massime dall'URDF.
+# NB: "label" NON va scritto qui (un parametro per nome di nodo nello yaml prevale su -p):
+#     si passa da riga di comando, -p label:=provvisori
+pd_step_test:
+  ros__parameters:
+    pd_node: pd_gravity_controller
+    target_topic: /pd_gravity_controller/target
+    command_topic: /iiwa_effort_controller/commands
+    test_joints: [joint_a7, joint_a6, joint_a5, joint_a4, joint_a3, joint_a2, joint_a1]   # dal polso alla base
+
+    amplitude: 0.1             # [rad] verso: lontano dal finecorsa piu' vicino
+    hold_time: 3.0             # [s simulati] per mezzo gradino (andata, ritorno)
+    limit_margin: 0.35         # [rad] distanza minima del target dai finecorsa URDF (come pick_place_test)
+    home_tol: 0.001            # [rad] il braccio deve partire fermo in home
+    settle_band: 0.02          # banda di assestamento (2 %)
+    ss_window: 0.5             # [s] finestra finale per l'errore a regime
+    tau_reversal_rel: 0.1      # inversione di coppia contata se l'escursione supera il 10 % del salto
+    wall_timeout: 60.0         # [s reali] per mezzo gradino (Gazebo in pausa -> errore)
+
+    # Soglie (D2) + margine di coppia per la lamiera (D6)
+    max_overshoot_pct: 10.0
+    max_settling_s: 1.0
+    max_ss_err: 1.0e-4         # [rad]
+    max_tau_ratio: 0.8         # |tau| / tau_max su tutti i giunti: niente saturazione e 20 % libero per il carico
+    max_tau_reversals: 2       # 2 = salita e ritorno (risposta smorzata); di piu' = coppia che oscilla
+
+    csv_path: "~/ros2_ws/src/officina_project/logs/step4a6_tuning.csv"
+    raw_csv_path: "~/ros2_ws/src/officina_project/logs/step4a6_tuning_raw.csv"

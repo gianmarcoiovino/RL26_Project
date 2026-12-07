@@ -39,6 +39,7 @@ install(TARGETS gravity_model
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin)
 install(TARGETS pd_gravity_controller gravity_check DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/pd_step_test.py DESTINATION lib/${PROJECT_NAME})   # 4a.6.2: gradini di taratura
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
 

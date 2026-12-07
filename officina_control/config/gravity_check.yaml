@@ -4,11 +4,25 @@ gravity_check:
     base_link: world
     tip_link: tool0
     # Configurazioni del collaudo pick_place_test (a1..a7, rad), una riga per nome.
-    test_names: [home, sopra_A]
+    test_names: [home, sopra_A, gradino_a2]
     test_configs: [ 0.500, -0.785,  0.000, 1.396, 0.000,  0.611, 0.000,    # home (initial_positions.yaml del corso)
-                   -1.520, -0.843, -0.107, 0.987, 0.082, -1.316, 1.530]    # sopra A (log 4a.5b)
+                   -1.520, -0.843, -0.107, 0.987, 0.082, -1.316, 1.530,    # sopra A (log 4a.5b)
+                    0.500, -0.685,  0.000, 1.396, 0.000,  0.611, 0.000]    # gradino di a2 (pd_step_test)
     n_samples: 2000
     seed: 1
     # Lamiera agganciata: stessi valori di pd_gravity.yaml
     payload_mass: 0.5
     payload_com: [0.0, 0.0, 0.020]
+
+    # --- 4a.6.2: B(q) con la lamiera e tabella di progetto dei guadagni (Kp, Kd letti dal PD) ---
+    # Inerzia della lamiera nel baricentro: box 0.30 x 0.20 x 0.03, 0.5 kg, m (b^2 + c^2) / 12
+    # (stessa formula di workpiece_sdf.py); assi ~ assi di tool0 (non entra in g, solo in B).
+    payload_inertia: [0.001704, 0.003788, 0.005417]
+    pd_node: pd_gravity_controller
+    control_period: 0.002      # [s] update_rate 500 Hz di iiwa_controllers_effort.yaml
+    loop_delay_cycles: 1       # [cicli] misurato da pd_step_test (13/14 gradini, run provvisori)
+    min_phase_margin_deg: 45.0
+    min_zeta: 0.7              # con la J piu' grande (lamiera)
+    step_amplitude: 0.1        # [rad] gradino di pd_step_test
+    max_tau_ratio: 0.8         # come pd_step_test.yaml
+    max_rho: 0.6               # anello di velocita' accoppiato (limite 1 con d = 1, 0.618 con d = 2)
