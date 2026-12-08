@@ -6,7 +6,7 @@ pd_gravity_controller:
   ros__parameters:
     # Stesso ordine di iiwa_controllers_effort.yaml (ordine del vettore di coppie).
     joints: [joint_a1, joint_a2, joint_a3, joint_a4, joint_a5, joint_a6, joint_a7]
-    base_link: world           # gravita' (0, 0, -9.81) in world
+    base_link: world           # gravita' (0, 0, -9.8) in world
     tip_link: tool0
     command_topic: /iiwa_effort_controller/commands
 
@@ -34,3 +34,9 @@ pd_gravity_controller:
     holding_pos_tol: 0.01      # [rad]
     holding_vel_tol: 0.05      # [rad/s]
     holding_time: 1.0          # [s]
+    
+    
+    # 4a.6.3, action FollowJointTrajectory (D3): goal SUCCEEDED quando la traiettoria e' finita e
+    # max|q_d - q| < goal_tolerance; ABORTED se non succede entro goal_time_tolerance dalla fine.
+    goal_tolerance: 0.005      # [rad]
+    goal_time_tolerance: 1.0   # [s] simulati

@@ -1,0 +1,28 @@
+# Controller a cui MoveIt manda le traiettorie in EFFORT (Step 4a.6.3): il nostro PD con
+# compensazione di gravita' (officina_control/pd_gravity_controller), che offre la stessa action
+# del JTC. Action risultante: /pd_gravity_controller/follow_joint_trajectory
+# In position resta moveit_controllers.yaml (JTC): moveit.launch.py sceglie il file da command_interface.
+/**:
+  ros__parameters:
+    moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
+
+    moveit_simple_controller_manager:
+      controller_names:
+        - pd_gravity_controller
+
+      pd_gravity_controller:
+        action_ns: follow_joint_trajectory
+        type: FollowJointTrajectory
+        default: true
+        joints:
+          - joint_a1
+          - joint_a2
+          - joint_a3
+          - joint_a4
+          - joint_a5
+          - joint_a6
+          - joint_a7
+        # D3, solo se servira': se MoveIt chiudesse il goal prima del PD ("Controller is taking
+        # too long"), margine piu' largo solo per questo controller (parametro per controller
+        # presente nel sorgente Humble di MoveIt; da verificare sul binario installato).
+        # allowed_goal_duration_margin: 1.0

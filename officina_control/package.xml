@@ -12,6 +12,8 @@
   <depend>rclcpp</depend>
   <depend>std_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>rclcpp_action</depend>   <!-- 4a.6.3: action FollowJointTrajectory -->
+  <depend>control_msgs</depend>
   <depend>urdf</depend>
   <depend>kdl_parser</depend>
   <depend>orocos_kdl_vendor</depend>

@@ -17,7 +17,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -64,10 +64,17 @@ def generate_launch_description():
                     'pilz_industrial_motion_planner/MoveGroupSequenceAction '
                     'pilz_industrial_motion_planner/MoveGroupSequenceService'}
 
+    # 4a.6.3: controller di MoveIt scelto da command_interface, stessa espressione di ctrl_file
+    # nello xacro: position -> JTC, effort -> PD (/pd_gravity_controller/follow_joint_trajectory).
+    moveit_controllers = PathJoinSubstitution([ours, 'config', PythonExpression([
+        "'moveit_controllers_effort.yaml' if '", LaunchConfiguration('command_interface'),
+        "' == 'effort' else 'moveit_controllers.yaml'"])])
+
     move_group = Node(
         package='moveit_ros_move_group', executable='move_group', output='screen',
         parameters=[robot_description, robot_description_semantic, *planning_params,
-                    os.path.join(ours, 'config', 'moveit_controllers.yaml'),
+                    # os.path.join(ours, 'config', 'moveit_controllers.yaml'),   # fino al 4a.6.2
+                    moveit_controllers,
                     trajectory_execution, planning_scene_monitor, capabilities,
                     {'use_sim_time': use_sim_time}],
     )

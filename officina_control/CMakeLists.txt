@@ -14,6 +14,8 @@ find_package(kdl_parser REQUIRED)
 find_package(orocos_kdl_vendor REQUIRED)
 find_package(orocos_kdl REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(rclcpp_action REQUIRED)   # 4a.6.3: action FollowJointTrajectory
+find_package(control_msgs REQUIRED)   # 4a.6.3: action FollowJointTrajectory
 
 # Libreria: modello di gravita' g(q) con KDL dall'URDF (+ carico agganciato al tip).
 add_library(gravity_model src/gravity_model.cpp)
@@ -27,7 +29,7 @@ target_link_libraries(gravity_model Eigen3::Eigen)
 # Nodo di controllo (4a.6.1: regolazione su un punto; 4a.6.3: action FollowJointTrajectory).
 add_executable(pd_gravity_controller src/pd_gravity_controller.cpp)
 target_link_libraries(pd_gravity_controller gravity_model)
-ament_target_dependencies(pd_gravity_controller rclcpp std_msgs sensor_msgs)
+ament_target_dependencies(pd_gravity_controller rclcpp rclcpp_action control_msgs std_msgs sensor_msgs)
 
 # Strumento: g(q) nelle configurazioni di prova e alfa = max ||dg/dq|| (condizione Kp > alfa).
 add_executable(gravity_check src/gravity_check.cpp)
