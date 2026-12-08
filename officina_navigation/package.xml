@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>officina_navigation</name>
+  <version>0.1.0</version>
+  <description>Navigazione del fra2mo nell'officina come nel CW3: esplorazione con SLAM ed explore_lite (mappa), AMCL + Nav2 fino all'ingresso della corsia. Riusa config/slam.yaml di ros2_fra2mo.</description>
+  <maintainer email="gianmarcoiovino@users.noreply.github.com">gianmarcoiovino</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>ros2_fra2mo</exec_depend>          <!-- config/slam.yaml del corso -->
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>explore_lite</exec_depend>         <!-- m-explore-ros2, copiato dal CW3 nel workspace -->
+  <exec_depend>nav2_map_server</exec_depend>      <!-- map_saver_cli -->
+  <exec_depend>nav2_rviz_plugins</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
