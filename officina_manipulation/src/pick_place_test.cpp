@@ -7,9 +7,11 @@
 //   -> LIN su ("si allontana di poco") -> attesa (allo Step 5b: visione) -> LIN giu' -> attach
 //   -> LIN su -> PTP sopra A -> LIN giu' -> detach -> LIN su -> PTP home
 //
-// Movimenti: Pilz PTP verso configurazioni di giunto calcolate UNA volta all'avvio con IK dal
-// seme fisso 'home' (lontane dai finecorsa, stampate nel log) -> sempre lo stesso moto;
-// Pilz LIN per gli ultimi centimetri verso pose ASSOLUTE in world.
+// Movimenti: Pilz PTP verso configurazioni di giunto calcolate UNA volta all'avvio con
+// ArmMotion::ikNear (4a.6.3): seme = ik_reference ruotata verso la zona, soluzione vicina al seme
+// e lontana dai finecorsa, stampata nel log -> sempre lo stesso moto (dal seme 'home' l'IK
+// ripartiva da semi casuali e cambiava a ogni run); Pilz LIN per gli ultimi centimetri verso pose
+// ASSOLUTE in world. Dopo ogni moto si stampa la configurazione raggiunta ("q fine").
 // Quote (tool0 = faccia della flangia, z verso il basso):
 //   presa    = superficie + grasp_clearance          (il giunto salda con questo gioco)
 //   rilascio = superficie + grasp_clearance + release_gap (lamiera 1 mm sopra il banco)
@@ -78,6 +80,7 @@ public:
     size_ = Eigen::Vector3d(sz.at(0), sz.at(1), sz.at(2));
     zone_a_ = {"A", vec("zone_a_xyz", {4.0, 0.70, 0.83}), {}};
     zone_b_ = {"B", vec("zone_b_xyz", {3.60, 0.70, 0.83}), {}};
+    ik_reference_ = param<std::vector<double>>("ik_reference", {});
 
     attach_pub_ = node_->create_publisher<std_msgs::msg::Empty>("/iiwa/workpiece/attach", 10);
     detach_pub_ = node_->create_publisher<std_msgs::msg::Empty>("/iiwa/workpiece/detach", 10);
@@ -93,11 +96,10 @@ public:
       sceneClear();
       sceneAddWorkpiece(zone_a_.surface);
 
-      // Configurazioni sopra le zone: IK dal seme fisso 'home', una volta sola.
-      const auto q_home = motion_.namedJoints("home");
+      // Configurazioni sopra le zone: IK ripetibile dal riferimento ruotato, una volta sola.
       for (Zone * z : {&zone_a_, &zone_b_}) {
         try {
-          z->q_above = motion_.ikFromSeed(downPose(above(*z)), flange_, q_home);
+          z->q_above = motion_.ikNear(downPose(above(*z)), flange_, ik_reference_);
         } catch (const std::exception & e) {
           throw StepFailed(std::string("configurazione sopra ") + z->name + ": " + e.what());
         }
@@ -161,6 +163,7 @@ private:
     o.lin_acceleration_scaling = param<double>("lin_acceleration_scaling", 0.1);
     o.settle_time = param<double>("settle_time", 0.3);
     o.joint_limit_margin = param<double>("joint_limit_margin", 0.35);
+    o.ik_seed_tolerance = param<double>("ik_seed_tolerance", 0.5);
     o.csv_path = param<std::string>("csv_path",
         "~/ros2_ws/src/officina_project/logs/step4a5b_pick_place.csv");
     o.interface = param<std::string>("command_interface", "position");
@@ -211,6 +214,8 @@ private:
         "esec. %.2f s sim%s", label.c_str(), r.joint_err_deg, r.plan_s, r.exec_s,
         r.attempts > 1 ? " | 2 tentativi" : "");
     }
+    // Configurazione raggiunta: serve a gravity_check (rho nelle pose del collaudo) e al 4a.6.4.
+    RCLCPP_INFO(log_, "    q fine [%s]", str(mgi_.getCurrentJointValues()).c_str());
   }
 
   void lin(const Eigen::Vector3d & p, const std::string & label)
@@ -338,6 +343,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr attach_pub_, detach_pub_;
   std::string attach_link_, flange_;
   std::vector<std::string> touch_links_;
+  std::vector<double> ik_reference_;
   double clearance_{0.005}, release_gap_{0.001}, approach_{0.10}, wait_{5.0}, max_pos_err_{1.0};
   Eigen::Vector3d size_{0.30, 0.20, 0.03};
   Zone zone_a_, zone_b_;

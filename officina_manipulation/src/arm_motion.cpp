@@ -47,14 +47,50 @@ std::vector<double> ArmMotion::namedJoints(const std::string & name)
 std::vector<double> ArmMotion::ikFromSeed(const geometry_msgs::msg::Pose & pose,
   const std::string & eef, const std::vector<double> & seed) const
 {
+  return solveIk(pose, eef, seed, 0.0);
+}
+
+std::vector<double> ArmMotion::ikNear(const geometry_msgs::msg::Pose & pose,
+  const std::string & eef, const std::vector<double> & reference) const
+{
+  moveit::core::RobotState state(mgi_.getRobotModel());
+  state.setToDefaultValues();
+  const auto * jmg = state.getJointModelGroup(mgi_.getName());
+  if (reference.size() != jmg->getVariableCount()) {
+    throw std::runtime_error("configurazione di riferimento: servono " +
+            std::to_string(jmg->getVariableCount()) + " valori");
+  }
+  state.setJointGroupPositions(jmg, reference);
+  state.update();
+
+  // Azimut attorno all'asse di a1 (verticale): origine del link mosso dal primo giunto.
+  const auto & joints = jmg->getActiveJointModels();
+  const Eigen::Vector3d axis = state.getGlobalLinkTransform(joints.front()->getChildLinkModel())
+    .translation();
+  const Eigen::Vector3d p_ref = state.getGlobalLinkTransform(eef).translation();
+  const double psi_ref = std::atan2(p_ref.y() - axis.y(), p_ref.x() - axis.x());
+  const double psi = std::atan2(pose.position.y - axis.y(), pose.position.x - axis.x());
+  const double dpsi = std::remainder(psi - psi_ref, 2.0 * M_PI);   // in [-pi, pi]
+
+  std::vector<double> seed = reference;
+  seed.front() += dpsi;   // a1: ruota tutto il braccio verso il target
+  seed.back() += dpsi;    // a7: riporta lo yaw della flangia (verificato con /compute_ik l'08/12)
+  return solveIk(pose, eef, seed, opt_.ik_seed_tolerance);
+}
+
+std::vector<double> ArmMotion::solveIk(const geometry_msgs::msg::Pose & pose,
+  const std::string & eef, const std::vector<double> & seed, double seed_tolerance) const
+{
   moveit::core::RobotState state(mgi_.getRobotModel());
   state.setToDefaultValues();
   const auto * jmg = state.getJointModelGroup(mgi_.getName());
   state.setJointGroupPositions(jmg, seed);
   state.update();
 
+  // Soluzione valida: ogni giunto ad almeno 'margin' dai finecorsa e, se seed_tolerance > 0,
+  // entro seed_tolerance dal seme (scarta le soluzioni dei riavvii casuali del plugin KDL).
   const double margin = opt_.joint_limit_margin;
-  auto far_from_limits = [margin](moveit::core::RobotState *,
+  auto valid = [margin, seed, seed_tolerance](moveit::core::RobotState *,
       const moveit::core::JointModelGroup * g, const double * q) {
       const auto & joints = g->getActiveJointModels();
       for (size_t i = 0; i < joints.size(); ++i) {
@@ -64,11 +100,17 @@ std::vector<double> ArmMotion::ikFromSeed(const geometry_msgs::msg::Pose & pose,
         {
           return false;
         }
+        if (seed_tolerance > 0.0 && std::abs(q[i] - seed[i]) > seed_tolerance) {
+          return false;
+        }
       }
       return true;
     };
-  if (!state.setFromIK(jmg, pose, eef, 0.2, far_from_limits)) {
-    throw std::runtime_error("IK senza soluzione lontana dai finecorsa per " + eef);
+  if (!state.setFromIK(jmg, pose, eef, 0.2, valid)) {
+    throw std::runtime_error(seed_tolerance > 0.0 ?
+            "IK senza soluzione lontana dai finecorsa ed entro " + std::to_string(seed_tolerance) +
+            " rad dal seme per " + eef :
+            "IK senza soluzione lontana dai finecorsa per " + eef);
   }
   std::vector<double> q;
   state.copyJointGroupPositions(jmg, q);

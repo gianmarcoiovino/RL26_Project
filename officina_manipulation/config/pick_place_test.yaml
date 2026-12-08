@@ -31,6 +31,11 @@ pick_place_test:
     lin_acceleration_scaling: 0.1
     settle_time: 0.3              # [s sim] attesa prima di pianificare e prima di misurare
     joint_limit_margin: 0.35      # [rad] ~20 deg: IK delle pose "sopra" lontana dai finecorsa
+    # IK ripetibile (4a.6.3): seme = ik_reference (sopra A del 4a.5b: flangia verso il basso,
+    # lontana dai finecorsa) ruotata attorno all'asse di a1 verso la zona (a1 e a7); soluzione
+    # accettata solo con ogni giunto entro ik_seed_tolerance dal seme.
+    ik_reference: [-1.520, -0.843, -0.107, 0.987, 0.082, -1.316, 1.530]
+    ik_seed_tolerance: 0.5        # [rad]
 
     # Verifica e log
     max_pos_err_mm: 1.0           # soglia sull'errore finale dei LIN
