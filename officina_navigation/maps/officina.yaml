@@ -1,0 +1,10 @@
+# Mappa dell'officina nel frame world (Step 4b.2), usata da launch/navigation.launch.py.
+# Stessa immagine di officina_slam.yaml (mappa grezza dello SLAM, origine in HOME) con origin
+# traslata di HOME (-5.0, -2.5, yaw 0): [-1.02, -1.54] -> [-6.02, -4.04]. Così map = world.
+image: officina_slam.pgm
+mode: trinary
+resolution: 0.05
+origin: [-6.02, -4.04, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.25
