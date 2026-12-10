@@ -14,6 +14,7 @@
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>explore_lite</exec_depend>         <!-- m-explore-ros2, copiato dal CW3 nel workspace -->
   <exec_depend>nav2_map_server</exec_depend>      <!-- map_saver_cli -->
+  <exec_depend>tf2_ros</exec_depend>              <!-- static_transform_publisher world -> map -->
   <exec_depend>nav2_rviz_plugins</exec_depend>
   <exec_depend>rviz2</exec_depend>
 
