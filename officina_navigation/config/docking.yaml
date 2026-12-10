@@ -1,0 +1,27 @@
+# Docking visivo sul tag 10 (Step 4c). Come il Task 4 del CW3 (aruco_ros), ma la posa del tag
+# è espressa nel frame del robot (base_footprint) invece che in map: niente errore di AMCL.
+
+# aruco_ros single (launch/docking.launch.py): un solo marker di id noto -> /aruco_single/pose
+aruco_single:
+  ros__parameters:
+    marker_id: 10
+    marker_size: 0.135                  # lato nero del tag [m] (officina_gazebo/models/dock_tag)
+    camera_frame: d435_optical_frame    # frame_id delle immagini della D435
+    marker_frame: dock_tag_frame        # TF pubblicato: base_footprint -> dock_tag_frame
+    reference_frame: base_footprint     # CW3: map
+    image_is_rectified: true            # camera simulata senza distorsione
+    use_sim_time: true
+
+# Verifica statica (scripts/dock_tag_check.py, 4c.1). label solo da riga di comando.
+dock_tag_check:
+  ros__parameters:
+    pose_topic: /aruco_single/pose
+    image_topic: /fra2mo/camera/image
+    n_samples: 30                       # pose da mediare (2 s simulati a 15 Hz)
+    timeout: 120.0                      # [s] reali
+    model: fra2mo                       # ign model -m <model> -p
+    tag_xyz: [4.7889, -0.60, 0.15]      # centro della faccia del tag in world: 4.80 - 0.0106 - 0.0005
+    tag_normal_yaw: 3.14159265          # normale uscente del tag in world (verso -x)
+    dock_distance: 0.839                # tag -> DOCK (3.95, -0.6): errore laterale = 0.839 * sin(err. yaw)
+    csv_path: ~/ros2_ws/src/officina_project/logs/step4c_tag_check.csv
+    use_sim_time: true

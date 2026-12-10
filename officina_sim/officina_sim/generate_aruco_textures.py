@@ -9,6 +9,10 @@ Uso (una tantum, i PNG si committano):
   ros2 run officina_sim generate_aruco_textures \
       --ids 1 2 3 4 \
       --out ~/ros2_ws/src/officina_project/officina_gazebo/models/workpiece/materials/textures
+Tag di docking (Step 4c, letto da aruco_ros come nel CW3):
+  ros2 run officina_sim generate_aruco_textures --dict DICT_ARUCO_ORIGINAL --ids 10 \
+      --px-per-module 100 \
+      --out ~/ros2_ws/src/officina_project/officina_gazebo/models/dock_tag/materials/textures
 Opzione --mirror: specchia l'immagine (solo se il check dice che la
 texture appare specchiata in Gazebo).
 """
@@ -46,10 +50,10 @@ def main():
     args = ap.parse_args()
 
     dictionary = get_dictionary(args.dict)
-    # 4X4 -> 4 bit + 2 di bordo = 6 moduli per lato
-    n_bits = int(args.dict.split('_')[1].split('X')[0])
+    # bit per lato letti dal dizionario (4X4_50 -> 4, ARUCO_ORIGINAL -> 5); + 2 moduli di bordo
+    n_bits = dictionary.markerSize
     os.makedirs(os.path.expanduser(args.out), exist_ok=True)
-    prefix = args.dict.lower().replace('dict_', 'aruco_')
+    prefix = args.dict.lower().replace('dict_', 'aruco_').replace('aruco_aruco_', 'aruco_')
     for i in args.ids:
         img = make_texture(dictionary, i, args.px_per_module, args.quiet,
                            n_bits + 2, args.mirror)

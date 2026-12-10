@@ -7,4 +7,8 @@ find_package(ament_cmake REQUIRED)
 install(DIRECTORY config launch maps rviz
   DESTINATION share/${PROJECT_NAME})
 
+# Script Python (Step 4c): ros2 run officina_navigation <nome>.py
+install(PROGRAMS scripts/dock_tag_check.py
+  DESTINATION lib/${PROJECT_NAME})
+
 ament_package()

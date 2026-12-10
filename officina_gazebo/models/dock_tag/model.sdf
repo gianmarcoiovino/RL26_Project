@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
-<!-- Stele di docking con ArUco DICT_4X4_50 id 10 (lato nero 0.10 m), centro a z=0.15 m, rivolto verso -x -->
+<!-- Stele di docking con ArUco originale (aruco_ros, come nel CW3) id 10, lato nero 0.135 m, centro a z=0.15 m, rivolto verso -x.
+     Texture = 7 moduli + 1 modulo bianco per lato: 0.135 * 9/7 = 0.17357 m, sul pannello da 0.18 m. -->
 <!-- Generato da primitive: collisioni = visual (il gpu_lidar vede i visual, Nav2 le collisioni). -->
 <sdf version="1.9">
   <model name="dock_tag">
@@ -11,7 +12,7 @@
       <visual name="post_v"><pose>0.03 0 0.13 0 0 0</pose><geometry><box><size>0.04 0.04 0.24</size></box></geometry><material><ambient>0.760 0.600 0.040 1</ambient><diffuse>0.95 0.75 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
       <collision name="board_c"><pose>0 0 0.15 0 0 0</pose><geometry><box><size>0.02 0.18 0.18</size></box></geometry></collision>
       <visual name="board_v"><pose>0 0 0.15 0 0 0</pose><geometry><box><size>0.02 0.18 0.18</size></box></geometry><material><ambient>0.776 0.776 0.776 1</ambient><diffuse>0.97 0.97 0.97 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
-      <visual name="aruco_v"><pose>-0.0106 0 0.15 0 0 0</pose><geometry><box><size>0.001 0.1333 0.1333</size></box></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0 0 0 1</specular><pbr><metal><albedo_map>model://dock_tag/materials/textures/aruco_4x4_50_id10.png</albedo_map><metalness>0</metalness><roughness>1</roughness></metal></pbr></material></visual>
+      <visual name="aruco_v"><pose>-0.0106 0 0.15 0 0 0</pose><geometry><box><size>0.001 0.17357 0.17357</size></box></geometry><material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0 0 0 1</specular><pbr><metal><albedo_map>model://dock_tag/materials/textures/aruco_original_id10.png</albedo_map><metalness>0</metalness><roughness>1</roughness></metal></pbr></material></visual>
     </link>
   </model>
 </sdf>

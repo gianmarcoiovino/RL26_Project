@@ -3,7 +3,7 @@
 <package format="3">
   <name>officina_navigation</name>
   <version>0.1.0</version>
-  <description>Navigazione del fra2mo nell'officina come nel CW3: esplorazione con SLAM ed explore_lite (mappa), AMCL + Nav2 fino all'ingresso della corsia. Riusa config/slam.yaml di ros2_fra2mo.</description>
+  <description>Navigazione del fra2mo nell'officina come nel CW3: esplorazione con SLAM ed explore_lite (mappa), AMCL + Nav2 fino all'ingresso della corsia, docking visivo sul tag 10 con aruco_ros. Riusa config/slam.yaml di ros2_fra2mo.</description>
   <maintainer email="gianmarcoiovino@users.noreply.github.com">gianmarcoiovino</maintainer>
   <license>Apache-2.0</license>
 
@@ -17,6 +17,11 @@
   <exec_depend>tf2_ros</exec_depend>              <!-- static_transform_publisher world -> map -->
   <exec_depend>nav2_rviz_plugins</exec_depend>
   <exec_depend>rviz2</exec_depend>
+  <exec_depend>aruco_ros</exec_depend>            <!-- 4c: rilevamento del tag di docking, come nel CW3 -->
+  <exec_depend>rclpy</exec_depend>                <!-- 4c: scripts/dock_tag_check.py -->
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

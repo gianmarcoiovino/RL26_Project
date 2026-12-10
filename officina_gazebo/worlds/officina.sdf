@@ -15,7 +15,7 @@
   Rastrelliera slot A (ventosa)       4.55        -0.08        piano z=0.62
   Rastrelliera slot B (trapano)       4.55         0.18        piano z=0.62
   Camera RGB-D (ottica verso -z)      4.0          0.70        z=1.84
-  Tag docking ArUco 4x4_50 id 10      4.79        -0.6         z=0.15 (ottica D435 a 0.126), verso -x
+  Tag docking ArUco orig. id 10      4.79        -0.6         z=0.15 (ottica D435 a 0.126), verso -x
 -->
 <sdf version="1.9">
   <world name="officina">
