@@ -28,4 +28,9 @@ def generate_launch_description():
         remappings=[('/image', '/fra2mo/camera/image'),
                     ('/camera_info', '/fra2mo/camera/camera_info')])
 
-    return LaunchDescription([aruco_single])
+    # Step 5.0: server dell'action /dock (stesso docking.yaml, sezione visual_dock)
+    visual_dock = Node(
+        package='officina_navigation', executable='visual_dock.py', name='visual_dock',
+        output='screen', parameters=[params_file])
+
+    return LaunchDescription([aruco_single, visual_dock])

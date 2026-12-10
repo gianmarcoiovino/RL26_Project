@@ -18,6 +18,22 @@ Non lanciarlo insieme a explore.launch.py (due /map e due padri di fra2mo/odom).
 Goal da terminale (come nel CW3):
   ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \\
     "{pose: {header: {frame_id: map}, pose: {position: {x: 2.9, y: -0.6}, orientation: {w: 1.0}}}}"
+    
+    In pratica accende tutta la navigazione del robot con un solo comando. Una volta avviato succede questo:
+
+Carica la mappa (map_server): legge il .yaml e il .pgm e pubblica la mappa su /map.
+Localizza il robot (amcl): confronta il LiDAR (/lidar) con la mappa e pubblica il TF map → odom, cioè dove si trova il robot nella mappa. Serve una posa iniziale (da RViz con 2D Pose Estimate, oppure da parametro).
+Costruisce le costmap: la global (tutta la mappa) e la local (attorno al robot), con l'inflation degli ostacoli.
+Resta in attesa di un goal sull'action /navigate_to_pose. Quando lo riceve:
+il bt_navigator coordina tutto tramite un behavior tree;
+il planner_server calcola il percorso sulla global costmap;
+il controller_server lo segue e pubblica /cmd_vel istante per istante, usando la local costmap;
+se il robot si blocca, il behavior_server esegue manovre di recupero (ruota, arretra, aspetta);
+alla fine risponde con succeeded o aborted.
+Il lifecycle_manager avvia i nodi nell'ordine giusto e li porta nello stato active (con autostart:=True).
+
+Nel progetto il goal lo manderà l'orchestrator (fra2mo → ingresso corsia), e /cmd_vel arriverà al DiffDrive in Gazebo tramite il fra2mo_bridge.
+
 """
 import os
 

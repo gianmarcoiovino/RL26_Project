@@ -26,7 +26,7 @@ dock_tag_check:
     csv_path: ~/ros2_ws/src/officina_project/logs/step4c_tag_check.csv
     use_sim_time: true
 
-# Docking (scripts/visual_dock.py, 4c.2). label solo da riga di comando. Guadagni e soglie dalla
+# Docking (scripts/visual_dock.py, 4c.2). label solo da riga di comando; DA STEP 5 LA LABEL ARRIVA DAL GOAL. Guadagni e soglie dalla
 # simulazione offline (uniciclo, camera 15 Hz, FOV +-40 deg, rumore del tag).
 visual_dock:
   ros__parameters:

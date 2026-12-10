@@ -1,0 +1,21 @@
+# Docking visivo del fra2mo sul tag 10 (Step 5.0). Server: officina_navigation/visual_dock.py.
+# Goal
+string label          # etichetta della riga in logs/step4c_docking.csv (vuota = "dock")
+---
+# Result
+bool success
+string message        # motivo del FAILED: tag mai visto | tag perso | timeout | ritentativi finiti | annullato
+float64 x             # posa del fra2mo (base_footprint) in world stimata dal tag [m, rad]
+float64 y
+float64 yaw
+float64 err_x         # errori finali stimati nel frame del DOCK: x_r, y_r [m], theta_r [rad]
+float64 err_y
+float64 err_yaw
+int32 retries
+float64 duration      # [s simulati]
+---
+# Feedback
+string state          # WAIT, APPROACH, SETTLE, ALIGN, BACKUP, BACKUP_X
+float64 err_x
+float64 err_y
+float64 err_yaw

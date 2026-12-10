@@ -1,0 +1,20 @@
+# Trasferimento della lamiera da una stazione all'altra, da home a home (Step 5.1).
+# Presa diretta con la flangia (DetachableJoint link_7 -> workpiece). Server: officina_manipulation.
+# Goal
+string from_station   # fra2mo | bench
+float64 from_x        # centro della lamiera in world [m]
+float64 from_y
+float64 from_yaw      # [rad], modulo pi (lamiera simmetrica)
+string to_station     # fra2mo | bench
+float64 to_x
+float64 to_y
+float64 to_yaw
+---
+# Result
+bool success
+string message        # passo fallito
+float64 max_lin_err_mm
+float64 duration      # [s simulati]
+---
+# Feedback
+string phase          # passo in corso, es. "presa fra2mo: discesa"

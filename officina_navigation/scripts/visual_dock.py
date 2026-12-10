@@ -30,11 +30,16 @@ import csv
 import math
 import os
 import subprocess
+import time
 from datetime import datetime
 
 import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped, Twist
+from officina_interfaces.action import Dock
+from rclpy.action import ActionServer, CancelResponse, GoalResponse
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 
@@ -54,21 +59,24 @@ def quat_z_axis(q):
 
 
 def ground_truth(model):
-    """(x, y, yaw) del modello in world da `ign model -m <model> -p`."""
-    out = subprocess.run(['ign', 'model', '-m', model, '-p'], capture_output=True,
-                         text=True, timeout=30).stdout
+    """(x, y, yaw) del modello in world da `ign model -m <model> -p`; None se non si legge."""
+    try:
+        out = subprocess.run(['ign', 'model', '-m', model, '-p'], capture_output=True,
+                             text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
     lines = out.splitlines()
     for i, line in enumerate(lines):
         if 'XYZ' in line and i + 2 < len(lines):
             xyz = [float(v) for v in lines[i + 1].strip().strip('[]').split()]
             rpy = [float(v) for v in lines[i + 2].strip().strip('[]').split()]
             return xyz[0], xyz[1], rpy[2]
-    raise RuntimeError(f'ign model: posa di {model} non trovata. Output:\n{out}')
+    return None
 
 
 class VisualDock(Node):
     PARAMS = dict(
-        label='prova', pose_topic='/aruco_single/pose', cmd_vel_topic='/cmd_vel',
+        pose_topic='/aruco_single/pose', cmd_vel_topic='/cmd_vel',
         tag_xy=[4.7889, -0.60], tag_normal_yaw=math.pi, dock_pose=[3.95, -0.60, 0.0],
         distance_bias=0.0, v_max=0.10, v_min=0.01, k_x=0.5, w_max=0.4, k_y=4.0,
         theta_max_deg=30.0, k_theta=1.5, tau_alpha=1.0, n_avg=15, tol_x=0.003, tol_x_final=0.006,
@@ -89,10 +97,22 @@ class VisualDock(Node):
         self.th_max = math.radians(p['theta_max_deg'])
         self.tol_th = math.radians(p['tol_theta_deg'])
 
+        # Macchina a stati (subscriber + timer) in un callback group; l'action in un group
+        # rientrante: con il MultiThreadedExecutor l'execute aspetta mentre il docking procede,
+        # e le richieste di cancel arrivano anche durante l'execute.
+        loop = MutuallyExclusiveCallbackGroup()
         self.cmd_pub = self.create_publisher(Twist, p['cmd_vel_topic'], 10)
-        self.create_subscription(PoseStamped, p['pose_topic'], self.on_pose, 10)
-        self.create_timer(0.05, self.watchdog)
+        self.create_subscription(PoseStamped, p['pose_topic'], self.on_pose, 10, callback_group=loop)
+        self.create_timer(0.05, self.watchdog, callback_group=loop)
+        self.active = False                # True mentre il docking è in corso
+        self.busy = False                  # True da quando un goal è accettato
+        self.server = ActionServer(
+            self, Dock, 'dock', execute_callback=self.execute,
+            goal_callback=self.on_goal, cancel_callback=lambda _: CancelResponse.ACCEPT,
+            callback_group=ReentrantCallbackGroup())
+        self.reset()
 
+    def reset(self):
         self.state = 'WAIT'
         self.result = None                 # 'SUCCEEDED' / 'FAILED'
         self.reason = ''
@@ -104,7 +124,9 @@ class VisualDock(Node):
         self.last_t = None                 # stamp dell'ultima posa usata (per il filtro)
         self.t_start = None
         self.final = None                  # (x_r, y_r, theta_r, r, beta, alpha) a fine run
-
+        self.err = (0.0, 0.0, 0.0)         # ultimi (x_r, y_r, theta_r), per il feedback
+        self.cancel = False                # richiesta di cancel (gestita dal watchdog)
+        
     # ------------------------------------------------------------------ misure
     def measure(self, msg):
         p = np.array([msg.pose.position.x, msg.pose.position.y])
@@ -149,7 +171,10 @@ class VisualDock(Node):
 
     # ------------------------------------------------------------------ anello
     def watchdog(self):
-        if self.result is not None:
+        if not self.active or self.result is not None:
+            return
+        if self.cancel:
+            self.finish('FAILED', 'annullato')
             return
         now = self.now_s()
         if self.t_start is None:
@@ -170,13 +195,18 @@ class VisualDock(Node):
             self.send(0.0, 0.0)
 
     def on_pose(self, msg):
-        if self.result is not None or self.t_start is None:
+        if not self.active or self.result is not None or self.t_start is None:
             return
         p = self.p
         now = self.now_s()
         self.last_stamp = now
         r, beta, alpha = self.measure(msg)
         self.last_meas = (r, beta, alpha)
+        if not self.active or self.result is not None or self.t_start is None:
+            return
+        ...
+        self.last_meas = (r, beta, alpha)
+        self.err = self.errors(r, beta, alpha if self.alpha_f is None else self.alpha_f)
         t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         dt = 0.0 if self.last_t is None else max(0.0, t - self.last_t)
         self.last_t = t
@@ -257,59 +287,115 @@ class VisualDock(Node):
         return pos[0], pos[1], yaw
 
 
+    # ------------------------------------------------------------------ action
+    def on_goal(self, _goal):
+        if self.busy:
+            self.get_logger().warn('goal rifiutato: docking già in corso')
+            return GoalResponse.REJECT
+        self.busy = True
+        return GoalResponse.ACCEPT
+
+    def execute(self, goal_handle):
+        p = self.p
+        log = self.get_logger()
+        label = goal_handle.request.label or 'dock'
+        start = ground_truth(p['model'])
+        if start is not None:
+            log.info(f"[{label}] partenza vera ({start[0]:.3f}, {start[1]:.3f}), "
+                     f"yaw {math.degrees(start[2]):.2f} deg; DOCK a {self.d:.3f} m dal tag")
+        self.reset()
+        self.active = True                         # da qui lavorano watchdog e on_pose
+        fb = Dock.Feedback()
+        while self.result is None and rclpy.ok():
+            if goal_handle.is_cancel_requested:
+                self.cancel = True                 # lo gestisce il watchdog (velocità zero)
+            fb.state = self.state
+            fb.err_x, fb.err_y, fb.err_yaw = (float(v) for v in self.err)
+            goal_handle.publish_feedback(fb)
+            time.sleep(0.2)
+        self.active = False
+        for _ in range(3):
+            self.send(0.0, 0.0)                    # il DiffDrive esegue l'ultimo comando
+        t_sim = self.now_s() - self.t_start if self.t_start is not None else 0.0
+        est = self.estimate_world()
+        self.report(label, start, est, t_sim)
+
+        res = Dock.Result()
+        res.success = self.result == 'SUCCEEDED'
+        res.message = self.reason
+        if est is not None:
+            res.x, res.y, res.yaw = (float(v) for v in est)
+        if self.final is not None:
+            res.err_x, res.err_y, res.err_yaw = (float(v) for v in self.final[:3])
+        res.retries = self.retry
+        res.duration = float(t_sim)
+        self.busy = False
+        if goal_handle.is_cancel_requested:
+            goal_handle.canceled()
+        elif res.success:
+            goal_handle.succeed()
+        else:
+            goal_handle.abort()
+        return res
+
+    def report(self, label, start, est, t_sim):
+        """Errore vero (ign model) a terminale e riga nel CSV, come nel 4c.2."""
+        p = self.p
+        gt = ground_truth(p['model'])
+        print(f"\n=== {label}: {self.result} {self.reason}  ritentativi {self.retry}  "
+              f"tempo {t_sim:.1f} s simulati", flush=True)
+        row_gt = ['', '', '', '', '', '']
+        if gt is not None:
+            gx, gy, gyaw = gt
+            dx, dy, dyaw = p['dock_pose']
+            ex, ey, eyaw = gx - dx, gy - dy, wrap(gyaw - dyaw)
+            print(f"posa vera finale ({gx:.4f}, {gy:.4f}), yaw {math.degrees(gyaw):.2f} deg")
+            print(f"ERRORE vs DOCK   x {1000 * ex:6.1f} mm   y {1000 * ey:6.1f} mm   "
+                  f"yaw {math.degrees(eyaw):5.2f} deg")
+            row_gt = [f'{gx:.4f}', f'{gy:.4f}', f'{math.degrees(gyaw):.3f}',
+                      f'{1000 * ex:.2f}', f'{1000 * ey:.2f}', f'{math.degrees(eyaw):.3f}']
+        row_est = ['', '', '', '', '']
+        if est is not None:
+            row_est = [f'{est[0]:.4f}', f'{est[1]:.4f}', f'{math.degrees(est[2]):.3f}', '', '']
+            if gt is not None:
+                print(f"stima dal tag    ({est[0]:.4f}, {est[1]:.4f}), yaw {math.degrees(est[2]):.2f} deg"
+                      f"  -> errore stima x {1000 * (est[0] - gt[0]):.1f} mm, "
+                      f"y {1000 * (est[1] - gt[1]):.1f} mm", flush=True)
+                row_est[3:] = [f'{1000 * (est[0] - gt[0]):.2f}', f'{1000 * (est[1] - gt[1]):.2f}']
+        row_start = ['', '', ''] if start is None else \
+            [f'{start[0]:.4f}', f'{start[1]:.4f}', f'{math.degrees(start[2]):.3f}']
+
+        path = os.path.expanduser(p['csv_path'])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        new = not os.path.exists(path)
+        with open(path, 'a', newline='') as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(['run', 'label', 'esito', 'motivo', 'x0', 'y0', 'yaw0_deg', 'x', 'y',
+                            'yaw_deg', 'err_x_mm', 'err_y_mm', 'err_yaw_deg', 'stima_x', 'stima_y',
+                            'stima_yaw_deg', 'err_stima_x_mm', 'err_stima_y_mm', 'ritentativi',
+                            'tempo_sim_s'])
+            w.writerow([datetime.now().strftime('%Y%m%d_%H%M%S'), label, self.result, self.reason,
+                        *row_start, *row_gt, *row_est, self.retry, f'{t_sim:.1f}'])
+        print(f'riga aggiunta a {path}', flush=True)
+
+
 def main():
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = VisualDock()
-    p = node.p
-    log = node.get_logger()
-    start = ground_truth(p['model'])
-    log.info(f"partenza vera ({start[0]:.3f}, {start[1]:.3f}), yaw {math.degrees(start[2]):.2f} deg; "
-             f"DOCK a {node.d:.3f} m dal tag")
-    t0 = None
+    node.get_logger().info('server /dock pronto')
+    executor = MultiThreadedExecutor(num_threads=3)
+    executor.add_node(node)
     try:
-        while rclpy.ok() and node.result is None:
-            rclpy.spin_once(node, timeout_sec=0.1)
-            if t0 is None and node.t_start is not None:
-                t0 = node.t_start
+        executor.spin()
     except KeyboardInterrupt:
-        node.result, node.reason = 'FAILED', 'interrotto'
+        pass
     finally:
         for _ in range(3):
-            node.send(0.0, 0.0)                     # il DiffDrive esegue l'ultimo comando
-    t_sim = node.now_s() - t0 if t0 is not None else 0.0
-
-    gx, gy, gyaw = ground_truth(p['model'])
-    dx, dy, dyaw = p['dock_pose']
-    ex, ey, eyaw = gx - dx, gy - dy, wrap(gyaw - dyaw)
-    est = node.estimate_world()
-    print(f"\n=== {p['label']}: {node.result} {node.reason}  ritentativi {node.retry}  "
-          f"tempo {t_sim:.1f} s simulati")
-    print(f"posa vera finale ({gx:.4f}, {gy:.4f}), yaw {math.degrees(gyaw):.2f} deg")
-    print(f"ERRORE vs DOCK   x {1000 * ex:6.1f} mm   y {1000 * ey:6.1f} mm   yaw {math.degrees(eyaw):5.2f} deg")
-    row_est = ['', '', '', '', '']
-    if est is not None:
-        print(f"stima dal tag    ({est[0]:.4f}, {est[1]:.4f}), yaw {math.degrees(est[2]):.2f} deg  "
-              f"-> errore stima x {1000 * (est[0] - gx):.1f} mm, y {1000 * (est[1] - gy):.1f} mm")
-        row_est = [f'{est[0]:.4f}', f'{est[1]:.4f}', f'{math.degrees(est[2]):.3f}',
-                   f'{1000 * (est[0] - gx):.2f}', f'{1000 * (est[1] - gy):.2f}']
-
-    path = os.path.expanduser(p['csv_path'])
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    new = not os.path.exists(path)
-    with open(path, 'a', newline='') as f:
-        w = csv.writer(f)
-        if new:
-            w.writerow(['run', 'label', 'esito', 'motivo', 'x0', 'y0', 'yaw0_deg', 'x', 'y', 'yaw_deg',
-                        'err_x_mm', 'err_y_mm', 'err_yaw_deg', 'stima_x', 'stima_y', 'stima_yaw_deg',
-                        'err_stima_x_mm', 'err_stima_y_mm', 'ritentativi', 'tempo_sim_s'])
-        w.writerow([datetime.now().strftime('%Y%m%d_%H%M%S'), p['label'], node.result, node.reason,
-                    f'{start[0]:.4f}', f'{start[1]:.4f}', f'{math.degrees(start[2]):.3f}',
-                    f'{gx:.4f}', f'{gy:.4f}', f'{math.degrees(gyaw):.3f}',
-                    f'{1000 * ex:.2f}', f'{1000 * ey:.2f}', f'{math.degrees(eyaw):.3f}',
-                    *row_est, node.retry, f'{t_sim:.1f}'])
-    print(f'riga aggiunta a {path}')
-    node.destroy_node()
-    rclpy.shutdown()
+            node.send(0.0, 0.0)                    # anche a Ctrl+C: robot fermo
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

@@ -22,6 +22,7 @@
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>officina_interfaces</exec_depend>  <!-- 5.0: action Dock (scripts/visual_dock.py) -->
 
   <export>
     <build_type>ament_cmake</build_type>
