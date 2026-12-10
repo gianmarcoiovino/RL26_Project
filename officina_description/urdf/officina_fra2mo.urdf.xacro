@@ -94,17 +94,18 @@
   <link name="d435_optical_frame"/>
 
   <gazebo reference="d435_link">
-    <sensor name="d435_rgbd" type="rgbd_camera">
+    <!-- 4c.2: camera RGB come nel CW3. La rgbd_camera (ogre2, rendering CPU) perdeva righe
+         intere dell'immagine con il robot ruotato di ~20 deg; la depth non serve al docking. -->
+    <sensor name="d435_color" type="camera">
       <always_on>1</always_on>
       <update_rate>15</update_rate>
       <visualize>false</visualize>
-      <topic>/fra2mo/camera</topic>
+      <topic>/fra2mo/camera/image</topic>
       <ignition_frame_id>d435_optical_frame</ignition_frame_id>
       <camera name="d435">
         <horizontal_fov>1.3962634</horizontal_fov>
         <image><width>640</width><height>480</height><format>R8G8B8</format></image>
         <clip><near>0.1</near><far>10.0</far></clip>
-        <depth_camera><clip><near>0.1</near><far>10.0</far></clip></depth_camera>
         <noise><type>gaussian</type><mean>0</mean><stddev>0.005</stddev></noise>
       </camera>
     </sensor>

@@ -3,7 +3,8 @@
 
 Con il fra2mo FERMO e docking.launch.py attivo:
   1. raccoglie n_samples pose del tag da aruco_ros single (/aruco_single/pose, in base_footprint)
-     e conta le immagini arrivate nello stesso tempo (tasso di rilevamento);
+     e conta i frame della camera nello stesso tempo (camera_info): tasso di rilevamento =
+     frame con il tag (timestamp distinti delle pose) / frame della camera;
   2. legge la posa vera del fra2mo con `ign model -m fra2mo -p` (ground truth);
   3. calcola dove DOVREBBE stare il tag nel frame del robot (posizione e normale note in world,
      da docking.yaml) e lo confronta con la misura media;
@@ -30,7 +31,7 @@ import rclpy
 from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CameraInfo
 
 
 def quat_to_rot(q):
@@ -64,7 +65,7 @@ class TagCheck(Node):
         super().__init__('dock_tag_check')
         self.declare_parameter('label', 'prova')
         self.declare_parameter('pose_topic', '/aruco_single/pose')
-        self.declare_parameter('image_topic', '/fra2mo/camera/image')
+        self.declare_parameter('camera_info_topic', '/fra2mo/camera/camera_info')
         self.declare_parameter('n_samples', 30)
         self.declare_parameter('timeout', 120.0)
         self.declare_parameter('model', 'fra2mo')
@@ -73,21 +74,22 @@ class TagCheck(Node):
         self.declare_parameter('dock_distance', 0.839)
         self.declare_parameter('csv_path', '~/ros2_ws/src/officina_project/logs/step4c_tag_check.csv')
         self.p = {n: self.get_parameter(n).value for n in (
-            'label', 'pose_topic', 'image_topic', 'n_samples', 'timeout', 'model', 'tag_xyz',
+            'label', 'pose_topic', 'camera_info_topic', 'n_samples', 'timeout', 'model', 'tag_xyz',
             'tag_normal_yaw', 'dock_distance', 'csv_path')}
         self.poses = []
-        self.n_images = 0
+        self.frames = set()
         self.collecting = False
         self.create_subscription(PoseStamped, self.p['pose_topic'], self.on_pose, 10)
-        self.create_subscription(Image, self.p['image_topic'], self.on_image, qos_profile_sensor_data)
+        self.create_subscription(CameraInfo, self.p['camera_info_topic'], self.on_info,
+                                 qos_profile_sensor_data)
 
     def on_pose(self, msg):
         if self.collecting:
             self.poses.append(msg)
 
-    def on_image(self, _msg):
+    def on_info(self, msg):
         if self.collecting:
-            self.n_images += 1
+            self.frames.add((msg.header.stamp.sec, msg.header.stamp.nanosec))
 
 
 def main():
@@ -106,7 +108,7 @@ def main():
     poses = node.poses
     if not poses:
         log.error(f"nessuna posa del tag in {p['timeout']:.0f} s: tag non rilevato "
-                  f"(immagini ricevute: {node.n_images})")
+                  f"(frame della camera: {len(node.frames)})")
         node.destroy_node()
         rclpy.shutdown()
         return
@@ -140,11 +142,14 @@ def main():
     yaw_mean = float(np.mean(e_yaw))
     lat_dock = p['dock_distance'] * math.sin(yaw_mean)
     dist = float(np.linalg.norm(p_exp[:2]))
-    rate = len(poses) / max(node.n_images, 1)
+    seen = {(m.header.stamp.sec, m.header.stamp.nanosec) for m in poses}
+    n_frames = max(len(node.frames), 1)
+    rate = len(seen) / n_frames
 
     print(f"\n=== {p['label']}: robot vero ({rx:.3f}, {ry:.3f}), yaw {math.degrees(ryaw):.2f} deg; "
           f"tag a {dist:.3f} m")
-    print(f"pose {len(poses)} su {node.n_images} immagini ({100 * rate:.0f} %), "
+    print(f"pose {len(poses)} ({len(seen)} frame distinti) su {len(node.frames)} frame della camera "
+          f"({100 * min(rate, 1.0):.0f} %), "
           f"normale del tag = asse {axis_name} della posa di aruco_ros")
     print(f"errore distanza  {1000 * e_dist.mean():7.1f} mm  (sigma {1000 * e_dist.std():.1f})")
     print(f"errore laterale  {1000 * e_lat.mean():7.1f} mm  (sigma {1000 * e_lat.std():.1f})")
@@ -159,11 +164,11 @@ def main():
         w = csv.writer(f)
         if new:
             w.writerow(['run', 'label', 'x_vero', 'y_vero', 'yaw_vero_deg', 'dist_tag_m', 'pose',
-                        'immagini', 'asse_normale', 'err_dist_mm', 'sigma_dist_mm', 'err_lat_mm',
+                        'frame_tag', 'frame_camera', 'asse_normale', 'err_dist_mm', 'sigma_dist_mm', 'err_lat_mm',
                         'sigma_lat_mm', 'err_z_mm', 'err_yaw_deg', 'sigma_yaw_deg',
                         'lat_al_dock_mm'])
         w.writerow([datetime.now().strftime('%Y%m%d_%H%M%S'), p['label'], f'{rx:.4f}', f'{ry:.4f}',
-                    f'{math.degrees(ryaw):.3f}', f'{dist:.3f}', len(poses), node.n_images, axis_name,
+                    f'{math.degrees(ryaw):.3f}', f'{dist:.3f}', len(poses), len(seen), len(node.frames), axis_name,
                     f'{1000 * e_dist.mean():.2f}', f'{1000 * e_dist.std():.2f}',
                     f'{1000 * e_lat.mean():.2f}', f'{1000 * e_lat.std():.2f}',
                     f'{1000 * e_z.mean():.2f}', f'{math.degrees(yaw_mean):.3f}',

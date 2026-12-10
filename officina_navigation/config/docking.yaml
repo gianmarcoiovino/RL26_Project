@@ -16,7 +16,7 @@ aruco_single:
 dock_tag_check:
   ros__parameters:
     pose_topic: /aruco_single/pose
-    image_topic: /fra2mo/camera/image
+    camera_info_topic: /fra2mo/camera/camera_info
     n_samples: 30                       # pose da mediare (2 s simulati a 15 Hz)
     timeout: 120.0                      # [s] reali
     model: fra2mo                       # ign model -m <model> -p
@@ -24,4 +24,41 @@ dock_tag_check:
     tag_normal_yaw: 3.14159265          # normale uscente del tag in world (verso -x)
     dock_distance: 0.839                # tag -> DOCK (3.95, -0.6): errore laterale = 0.839 * sin(err. yaw)
     csv_path: ~/ros2_ws/src/officina_project/logs/step4c_tag_check.csv
+    use_sim_time: true
+
+# Docking (scripts/visual_dock.py, 4c.2). label solo da riga di comando. Guadagni e soglie dalla
+# simulazione offline (uniciclo, camera 15 Hz, FOV +-40 deg, rumore del tag).
+visual_dock:
+  ros__parameters:
+    pose_topic: /aruco_single/pose
+    cmd_vel_topic: /cmd_vel
+    tag_xy: [4.7889, -0.60]             # centro della faccia del tag in world
+    tag_normal_yaw: 3.14159265          # normale uscente (verso -x)
+    dock_pose: [3.95, -0.60, 0.0]       # DOCK in world: d = |tag - DOCK| = 0.839 m
+    distance_bias: 0.0092               # taratura 4c.1: al DOCK aruco_ros misura il tag 9.2 mm piu' lontano
+    v_max: 0.10                         # [m/s]
+    v_min: 0.01
+    k_x: 0.5                            # [1/s] v = k_x |x_r|
+    w_max: 0.4                          # [rad/s]
+    k_y: 4.0                            # [1/m] theta_ref = -atan(k_y y_r)
+    theta_max_deg: 30.0                 # angolo massimo verso l'asse: tag nel campo (+-40 deg)
+    k_theta: 1.5                        # [1/s] ~ smorzamento critico a 0.1 m/s
+    tau_alpha: 1.0                      # [s] filtro di alpha (normale del tag) in moto
+    n_avg: 15                           # misure mediate da fermo (1 s simulato)
+    tol_x: 0.003                        # [m] arrivo in x durante il moto
+    tol_x_final: 0.006                  # [m] oltre: piccolo tratto rettilineo
+    tol_theta_deg: 0.3
+    tol_y: 0.010                        # [m] oltre: ritentativo
+    backup: 0.40                        # [m] retromarcia del ritentativo (dal DOCK)
+    max_retry: 2
+    backup_x_speed: 0.02                # [m/s]
+    k_align: 1.0                        # [1/s] rotazione sul posto
+    w_align_max: 0.2
+    w_align_min: 0.01
+    start_delay: 1.5                    # [s] attesa iniziale (velocity_smoother di Nav2 fermo)
+    lost_stop: 0.3                      # [s] senza tag -> fermo
+    lost_fail: 2.0                      # [s] senza tag -> FAILED
+    timeout: 120.0                      # [s] simulati
+    model: fra2mo
+    csv_path: ~/ros2_ws/src/officina_project/logs/step4c_docking.csv
     use_sim_time: true
