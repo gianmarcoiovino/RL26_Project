@@ -14,6 +14,11 @@
   <exec_depend>geometry_msgs</exec_depend>        <!-- /initialpose -->
   <exec_depend>nav2_msgs</exec_depend>            <!-- NavigateToPose -->
   <exec_depend>officina_interfaces</exec_depend>  <!-- Dock, PickPlace -->
+  <exec_depend>lifecycle_msgs</exec_depend>       <!-- 5.3: stato di bt_navigator -->
+  <exec_depend>launch</exec_depend>               <!-- 5.3: full_mission.launch.py -->
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros2topic</exec_depend>            <!-- 5.3: attesa di /officina/sim_ready -->
+  <exec_depend>officina_moveit_config</exec_depend>  <!-- 5.3: incluso dal launch -->
   <!-- I server e la scena: cosi' colcon build (packages-up-to officina_orchestrator) compila tutto (13) -->
   <exec_depend>officina_sim</exec_depend>         <!-- * -->
   <exec_depend>officina_manipulation</exec_depend>  <!-- * -->

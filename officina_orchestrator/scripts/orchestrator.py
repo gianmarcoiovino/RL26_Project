@@ -16,21 +16,30 @@ SUCCEEDED ferma la missione (Nav2 ha già le sue recovery, il Dock i suoi ritent
 Una riga per fase in logs/step5_mission.csv (tempi simulati); gli errori di posa li scrivono già
 i server (step4c_docking.csv, step5_pick_place.csv).
 
+Dal 5.3 si lancia con full_mission.launch.py, che passa bench_pose (da workpiece.yaml). 
+A mano:
   ros2 run officina_orchestrator orchestrator.py --ros-args --params-file \
-    $(ros2 pkg prefix officina_orchestrator)/share/officina_orchestrator/config/mission.yaml
+    $(ros2 pkg prefix officina_orchestrator)/share/officina_orchestrator/config/mission.yaml \
+    -p bench_pose:="[4.0, 0.7, 0.0]"
 """
 import csv
 import math
 import os
+import time
 from datetime import datetime
 
 import rclpy
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseWithCovarianceStamped
+from lifecycle_msgs.msg import State                     # 5.3
+from lifecycle_msgs.srv import GetState                  # 5.3
 from nav2_msgs.action import NavigateToPose
 from officina_interfaces.action import Dock, PickPlace
 from rclpy.action import ActionClient
+from rclpy.exceptions import ParameterUninitializedException   # 5.3
 from rclpy.node import Node
+from rclpy.parameter import Parameter                    # 5.3
+
 
 STATUS = {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: 'ABORTED',
           GoalStatus.STATUS_CANCELED: 'CANCELED'}
@@ -38,7 +47,7 @@ STATUS = {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: '
 
 class Orchestrator(Node):
     PARAMS = dict(
-        entry_pose=[2.9, -0.6, 0.0], home_pose=[-5.0, -2.5, 0.0], bench_pose=[4.00, 0.70, 0.0],
+        entry_pose=[2.9, -0.6, 0.0], home_pose=[-5.0, -2.5, 0.0],   # 5.3: bench_pose dal launch
         wait_s=5.0, initialpose_cov_xy=0.0025, initialpose_cov_yaw=0.0007,
         csv_path='~/ros2_ws/src/officina_project/logs/step5_mission.csv')
 
@@ -47,6 +56,13 @@ class Orchestrator(Node):
         for name, default in self.PARAMS.items():
             self.declare_parameter(name, default)
         self.p = {n: self.get_parameter(n).value for n in self.PARAMS}
+        # 5.3: bench_pose senza default (niente valore duplicato di workpiece.yaml)
+        self.declare_parameter('bench_pose', Parameter.Type.DOUBLE_ARRAY)
+        try:
+            self.p['bench_pose'] = self.get_parameter('bench_pose').value
+        except ParameterUninitializedException:
+            raise RuntimeError('parametro bench_pose mancante: lanciare full_mission.launch.py '
+                               'oppure aggiungere -p bench_pose:="[4.0, 0.7, 0.0]"')
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.dock = ActionClient(self, Dock, 'dock')
         self.pick = ActionClient(self, PickPlace, 'pick_place')
@@ -102,6 +118,21 @@ class Orchestrator(Node):
         t_end = self.now_s() + seconds
         while rclpy.ok() and self.now_s() < t_end:
             rclpy.spin_once(self, timeout_sec=0.1)
+            
+    def wait_active(self, node_name):
+        """5.3: aspetta che un nodo lifecycle di Nav2 sia active (come waitUntilNav2Active di
+        nav2_simple_commander, senza /initialpose). Il server di /navigate_to_pose esiste dalla
+        configurazione, ma rifiuta i goal finche' bt_navigator non e' active."""
+        cli = self.create_client(GetState, f'{node_name}/get_state')
+        cli.wait_for_service()
+        while rclpy.ok():
+            fut = cli.call_async(GetState.Request())
+            rclpy.spin_until_future_complete(self, fut)
+            if fut.result() is not None and fut.result().current_state.id == State.PRIMARY_STATE_ACTIVE:
+                self.get_logger().info(f'{node_name} active')
+                return
+            self.get_logger().info(f'attendo che {node_name} sia active...', once=True)
+            time.sleep(1.0)                            # intervallo di controllo dello stato
 
     # ---------------------------------------------------------------- goal
     @staticmethod
@@ -144,6 +175,7 @@ class Orchestrator(Node):
         for name, c in (('/navigate_to_pose', self.nav), ('/dock', self.dock), ('/pick_place', self.pick)):
             self.get_logger().info(f'attendo il server {name}...')
             c.wait_for_server()
+        self.wait_active('bt_navigator')               # 5.3: tutto lanciato insieme
         while rclpy.ok() and self.now_s() == 0.0:      # primo /clock (tempo simulato)
             rclpy.spin_once(self, timeout_sec=0.1)
         t_start = self.now_s()

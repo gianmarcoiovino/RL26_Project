@@ -8,6 +8,10 @@ Stessa composizione del corso:
     e Nav2 (planner, controller RPP, behavior, bt_navigator...), parametri config/navigation.yaml
     (copia di quello del CW3 con posa iniziale HOME e pianale);
   - RViz con rviz/navigation.rviz (navigation.rviz del CW3 con il modello del fra2mo).
+  
+      Dal 5.3 RViz e' commentata (CPU con AMCL del 5.2; Nav2 non ne ha bisogno). Per aprirla a mano:
+      ros2 run rviz2 rviz2 -d $(ros2 pkg prefix officina_navigation)/share/officina_navigation/rviz/navigation.rviz --ros-args -p use_sim_time:=true
+      
 Differenze dal corso:
   - mappa maps/officina.yaml: la mappa dello SLAM (4b.1) traslata nel frame world -> map = world;
   - TF statico world -> map (identità): unisce l'albero di MoveIt (radice world) a quello del
@@ -67,4 +71,5 @@ def generate_launch_description():
     rviz_node = Node(package='rviz2', executable='rviz2', name='rviz2', output='screen',
                      arguments=['-d', rviz_config_file], parameters=[{'use_sim_time': True}])
 
-    return LaunchDescription([world_map_tf, nav2_bringup_launch, rviz_node])
+    # return LaunchDescription([world_map_tf, nav2_bringup_launch, rviz_node])
+    return LaunchDescription([world_map_tf, nav2_bringup_launch])  # officina 5.3: RViz a mano (docstring)
