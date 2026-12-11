@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Orchestrator della missione (Step 5.2): client di /navigate_to_pose, /dock e /pick_place.
+
+Versione più semplice possibile: una sequenza lineare, ogni goal parte SOLO dopo il Result del
+precedente (a eventi, non a tempo). Nessun tentativo ripetuto: la prima fase che non finisce
+SUCCEEDED ferma la missione (Nav2 ha già le sue recovery, il Dock i suoi ritentativi).
+
+  1. Nav2 -> ingresso corsia            (NavigateToPose)
+  2. Dock                               (Result R = posa del fra2mo in world dal tag)
+  3. /initialpose <- R                  (rilocalizza AMCL, come verificato a mano nel 5.0)
+  4. PickPlace fra2mo (R) -> bench      (lamiera al centro del pianale = posa del fra2mo)
+  5. attesa wait_s (tempo simulato)     (segnaposto della visione, Step 5b)
+  6. PickPlace bench -> fra2mo (R)      (il fra2mo non si è mosso)
+  7. Nav2 -> HOME                       (diretto dal DOCK)
+
+Una riga per fase in logs/step5_mission.csv (tempi simulati); gli errori di posa li scrivono già
+i server (step4c_docking.csv, step5_pick_place.csv).
+
+  ros2 run officina_orchestrator orchestrator.py --ros-args --params-file \
+    $(ros2 pkg prefix officina_orchestrator)/share/officina_orchestrator/config/mission.yaml
+"""
+import csv
+import math
+import os
+from datetime import datetime
+
+import rclpy
+from action_msgs.msg import GoalStatus
+from geometry_msgs.msg import PoseWithCovarianceStamped
+from nav2_msgs.action import NavigateToPose
+from officina_interfaces.action import Dock, PickPlace
+from rclpy.action import ActionClient
+from rclpy.node import Node
+
+STATUS = {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: 'ABORTED',
+          GoalStatus.STATUS_CANCELED: 'CANCELED'}
+
+
+class Orchestrator(Node):
+    PARAMS = dict(
+        entry_pose=[2.9, -0.6, 0.0], home_pose=[-5.0, -2.5, 0.0], bench_pose=[4.00, 0.70, 0.0],
+        wait_s=5.0, initialpose_cov_xy=0.0025, initialpose_cov_yaw=0.0007,
+        csv_path='~/ros2_ws/src/officina_project/logs/step5_mission.csv')
+
+    def __init__(self):
+        super().__init__('orchestrator')
+        for name, default in self.PARAMS.items():
+            self.declare_parameter(name, default)
+        self.p = {n: self.get_parameter(n).value for n in self.PARAMS}
+        self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self.dock = ActionClient(self, Dock, 'dock')
+        self.pick = ActionClient(self, PickPlace, 'pick_place')
+        # Creato subito: quando servirà, AMCL l'avrà già scoperto.
+        self.init_pub = self.create_publisher(PoseWithCovarianceStamped, 'initialpose', 10)
+        self.run_id = datetime.now().strftime('%Y%m%d_%H%M%S')
+
+    # ---------------------------------------------------------------- utilità
+    def now_s(self):
+        """Tempo simulato [s] (use_sim_time: true nello yaml)."""
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def log_row(self, fase, esito, t0, durata):
+        path = os.path.expanduser(self.p['csv_path'])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        new = not os.path.exists(path)
+        with open(path, 'a', newline='') as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(['run', 'fase', 'esito', 't_inizio_s', 'durata_s'])
+            w.writerow([self.run_id, fase, esito, f'{t0:.1f}', f'{durata:.1f}'])
+
+    def run(self, fase, client, goal):
+        """Invia il goal, aspetta il Result. Ritorna il Result se SUCCEEDED (e success), altrimenti None."""
+        t0 = self.now_s()
+        self.get_logger().info(f'[{fase}] goal inviato')
+        fut = client.send_goal_async(goal)
+        rclpy.spin_until_future_complete(self, fut)
+        handle = fut.result()
+        if handle is None or not handle.accepted:
+            esito, res = 'RIFIUTATO', None
+        else:
+            rfut = handle.get_result_async()
+            rclpy.spin_until_future_complete(self, rfut)
+            out = rfut.result()
+            res = out.result
+            esito = STATUS.get(out.status, f'STATO {out.status}')
+            # NavigateToPose non ha 'success' (Result vuoto): basta lo stato.
+            if esito == 'SUCCEEDED' and not getattr(res, 'success', True):
+                esito = 'FALLITO'
+        durata = self.now_s() - t0
+        self.log_row(fase, esito, t0, durata)
+        msg = f'[{fase}] {esito} in {durata:.1f} s simulati'
+        if esito == 'SUCCEEDED':
+            self.get_logger().info(msg)
+            return res
+        detail = getattr(res, 'message', '') if res is not None else ''
+        self.get_logger().error(f'{msg} {detail}'.strip())
+        return None
+
+    def wait_sim(self, seconds):
+        """Attesa in tempo simulato, facendo girare il nodo (aggiorna /clock)."""
+        t_end = self.now_s() + seconds
+        while rclpy.ok() and self.now_s() < t_end:
+            rclpy.spin_once(self, timeout_sec=0.1)
+
+    # ---------------------------------------------------------------- goal
+    @staticmethod
+    def nav_goal(x, y, yaw):
+        g = NavigateToPose.Goal()
+        g.pose.header.frame_id = 'map'                 # map = world (4b.2); stamp 0 come da terminale
+        g.pose.pose.position.x, g.pose.pose.position.y = float(x), float(y)
+        g.pose.pose.orientation.z = math.sin(yaw / 2.0)
+        g.pose.pose.orientation.w = math.cos(yaw / 2.0)
+        return g
+
+    @staticmethod
+    def pick_goal(src, s, dst, d):
+        g = PickPlace.Goal()
+        g.from_station, g.from_x, g.from_y, g.from_yaw = src, float(s[0]), float(s[1]), float(s[2])
+        g.to_station, g.to_x, g.to_y, g.to_yaw = dst, float(d[0]), float(d[1]), float(d[2])
+        return g
+
+    def publish_initialpose(self, x, y, yaw):
+        """Rilocalizza AMCL con la posa del Dock (5.0); aspetta che AMCL sia iscritto."""
+        while rclpy.ok() and self.init_pub.get_subscription_count() == 0:
+            self.get_logger().info('attendo un subscriber di /initialpose (AMCL)...', once=True)
+            rclpy.spin_once(self, timeout_sec=0.2)
+        m = PoseWithCovarianceStamped()
+        m.header.frame_id = 'map'
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.pose.pose.position.x, m.pose.pose.position.y = x, y
+        m.pose.pose.orientation.z = math.sin(yaw / 2.0)
+        m.pose.pose.orientation.w = math.cos(yaw / 2.0)
+        cov = [0.0] * 36
+        cov[0] = cov[7] = self.p['initialpose_cov_xy']   # x, y [m^2]
+        cov[35] = self.p['initialpose_cov_yaw']          # yaw [rad^2]
+        m.pose.covariance = cov
+        self.init_pub.publish(m)
+        self.get_logger().info(f'/initialpose: ({x:.4f}, {y:.4f}), yaw {math.degrees(yaw):.2f} deg')
+
+    # ---------------------------------------------------------------- missione
+    def mission(self):
+        p = self.p
+        for name, c in (('/navigate_to_pose', self.nav), ('/dock', self.dock), ('/pick_place', self.pick)):
+            self.get_logger().info(f'attendo il server {name}...')
+            c.wait_for_server()
+        while rclpy.ok() and self.now_s() == 0.0:      # primo /clock (tempo simulato)
+            rclpy.spin_once(self, timeout_sec=0.1)
+        t_start = self.now_s()
+        self.get_logger().info(f'=== missione {self.run_id}: inizio a t = {t_start:.1f} s simulati')
+
+        if self.run('nav_ingresso', self.nav, self.nav_goal(*p['entry_pose'])) is None:
+            return self.stop(t_start)
+
+        goal = Dock.Goal()
+        goal.label = f'mission_{self.run_id}'
+        r = self.run('dock', self.dock, goal)
+        if r is None:
+            return self.stop(t_start)
+        R = (r.x, r.y, r.yaw)
+        self.get_logger().info(
+            f'Dock: posa dal tag ({r.x:.4f}, {r.y:.4f}), yaw {math.degrees(r.yaw):.2f} deg; '
+            f'errori stimati x {1000 * r.err_x:.1f} mm, y {1000 * r.err_y:.1f} mm, '
+            f'yaw {math.degrees(r.err_yaw):.2f} deg; ritentativi {r.retries}')
+
+        self.publish_initialpose(*R)
+
+        r = self.run('pick_fra2mo_bench', self.pick, self.pick_goal('fra2mo', R, 'bench', p['bench_pose']))
+        if r is None:
+            return self.stop(t_start)
+        self.get_logger().info(f'PickPlace: LIN max {r.max_lin_err_mm:.3f} mm')
+
+        t0 = self.now_s()
+        self.get_logger().info(f'[attesa] {p["wait_s"]:.1f} s simulati (segnaposto della visione)')
+        self.wait_sim(p['wait_s'])
+        self.log_row('attesa', 'SUCCEEDED', t0, self.now_s() - t0)
+
+        r = self.run('pick_bench_fra2mo', self.pick, self.pick_goal('bench', p['bench_pose'], 'fra2mo', R))
+        if r is None:
+            return self.stop(t_start)
+        self.get_logger().info(f'PickPlace: LIN max {r.max_lin_err_mm:.3f} mm')
+
+        if self.run('nav_home', self.nav, self.nav_goal(*p['home_pose'])) is None:
+            return self.stop(t_start)
+
+        durata = self.now_s() - t_start
+        self.log_row('totale', 'SUCCEEDED', t_start, durata)
+        self.get_logger().info(f'=== missione COMPLETATA in {durata:.1f} s simulati')
+        return True
+
+    def stop(self, t_start):
+        self.log_row('totale', 'STOP', t_start, self.now_s() - t_start)
+        self.get_logger().error('=== missione FERMATA: fra2mo fermo, braccio dov\'è '
+                                '(se la lamiera è agganciata, riavviare la scena)')
+        return False
+
+
+def main():
+    rclpy.init()
+    node = Orchestrator()
+    try:
+        node.mission()
+    except KeyboardInterrupt:
+        pass                                           # il goal in corso NON viene annullato
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

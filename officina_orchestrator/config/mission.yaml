@@ -1,0 +1,12 @@
+# Missione (Step 5.2): parametri dell'orchestrator (scripts/orchestrator.py). Pose in world (= map).
+orchestrator:
+  ros__parameters:
+    use_sim_time: true
+    entry_pose: [2.9, -0.6, 0.0]        # ingresso corsia: goal Nav2 prima del Dock [x, y, yaw]
+    home_pose: [-5.0, -2.5, 0.0]        # HOME del fra2mo: goal Nav2 finale (diretto dal DOCK)
+    bench_pose: [4.00, 0.70, 0.0]       # zona A del banco = spawn.bench_pose di workpiece.yaml.
+                                        # 5.3: da togliere qui e passare dal launch (precedenza dei parametri)
+    wait_s: 5.0                         # [s simulati] attesa tra i due PickPlace: segnaposto della visione (5b)
+    initialpose_cov_xy: 0.0025          # covarianza di /initialpose in x e y [m^2] (5 cm), come nel 5.0
+    initialpose_cov_yaw: 0.0007         # [rad^2] (1.5 deg)
+    csv_path: ~/ros2_ws/src/officina_project/logs/step5_mission.csv
