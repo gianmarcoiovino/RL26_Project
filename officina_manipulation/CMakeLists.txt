@@ -17,7 +17,8 @@ find_package(std_msgs REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(tinyxml2_vendor REQUIRED)
 find_package(TinyXML2 REQUIRED)
-
+find_package(rclcpp_action REQUIRED)        # 5.1b
+find_package(officina_interfaces REQUIRED)   # 5.1b
 
 
 
@@ -38,12 +39,20 @@ add_executable(pick_place_test src/pick_place_test.cpp)
 target_link_libraries(pick_place_test arm_motion)
 ament_target_dependencies(pick_place_test rclcpp moveit_ros_planning_interface moveit_msgs
   geometry_msgs shape_msgs std_msgs)
+  
+# Step 5.1b: server dell'action /pick_place (trasferimento della lamiera fra2mo <-> banco).
+add_executable(pick_place_server src/pick_place_server.cpp)
+target_link_libraries(pick_place_server arm_motion)
+ament_target_dependencies(pick_place_server rclcpp rclcpp_action officina_interfaces
+  moveit_ros_planning_interface moveit_msgs geometry_msgs shape_msgs std_msgs)
+
 
 install(TARGETS arm_motion
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin)
-install(TARGETS pick_place_test DESTINATION lib/${PROJECT_NAME})
+#install(TARGETS pick_place_test DESTINATION lib/${PROJECT_NAME})
+install(TARGETS pick_place_test pick_place_server DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 

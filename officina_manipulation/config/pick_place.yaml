@@ -1,0 +1,53 @@
+# Server dell'action /pick_place (Step 5.1b, officina_manipulation/pick_place_server).
+# Parametri del moto uguali al collaudo (pick_place_test.yaml); in piu' le stazioni.
+# NB: workpiece_size, stations.bench.surface_z e command_interface arrivano dal launch
+# (da workpiece.yaml): non scriverli qui (i parametri per nome di nodo vincono su quelli del launch).
+pick_place_server:
+  ros__parameters:
+    planning_group: iiwa_arm
+    pose_frame: world
+    planning_time: 5.0            # [s]
+
+    # Presa diretta: DetachableJoint link_7 -> workpiece (xacro iiwa)
+    attach_link: link_7           # in Gazebo tool0 e' fuso in link_7
+    flange_frame: tool0           # end effector: faccia della flangia, z verso la lamiera
+    touch_links: [link_7, tool0]
+
+    grasp_clearance: 0.005        # [m] gioco flangia-lamiera alla presa
+    release_gap: 0.001            # [m] al rilascio la lamiera resta 1 mm sopra il piano
+    approach_dz: 0.10             # [m] quota delle pose "sopra" rispetto alla presa
+
+    # Movimenti (Pilz Industrial Motion Planner)
+    pilz_pipeline: pilz
+    transfer_pipeline: pilz       # pilz = PTP ripetibile | ompl = RRTConnect
+    ptp_velocity_scaling: 0.2
+    ptp_acceleration_scaling: 0.2
+    lin_velocity_scaling: 0.1
+    lin_acceleration_scaling: 0.1
+    settle_time: 0.3              # [s sim]
+    joint_limit_margin: 0.35      # [rad] IK delle pose "sopra" lontana dai finecorsa
+    ik_seed_tolerance: 0.5        # [rad] ikNear: distanza massima dal seme per giunto
+
+    # Box del fra2mo nella planning scene (corpo e montanti), centrato sulla lamiera:
+    # pianale 0.34 x 0.24; altezza 0.29 = 1 cm sotto il pianale (z 0.30).
+    fra2mo_box: [0.34, 0.24, 0.29]
+
+    # Stazioni: l'orchestrator manda nome + posa del centro della lamiera (x, y, yaw).
+    station_names: [fra2mo, bench]
+    stations:
+      fra2mo:
+        surface_z: 0.330          # pianale 0.30 + lamiera 0.03
+        # sopra DOCK con la flangia ruotata di 180 gradi (5.1a: /compute_ik, rho 0.44)
+        ik_reference: [1.519, -1.490, -0.051, 1.177, 0.110, -0.477, 1.417]
+        yaw_offset: 3.141592653589793   # flangia girata: stessa presa (lamiera simmetrica)
+        clamp_prefix: /fra2mo/clamp     # morsetto base_footprint -> workpiece
+      bench:
+        # surface_z dal launch (workpiece.yaml: piano del banco + spessore)
+        # sopra A del 4a.5b (flangia verso il basso, yaw 0)
+        ik_reference: [-1.520, -0.843, -0.107, 0.987, 0.082, -1.316, 1.530]
+        yaw_offset: 0.0
+        clamp_prefix: ""
+
+    # Verifica e log
+    max_pos_err_mm: 1.0           # soglia sull'errore finale dei LIN
+    csv_path: "~/ros2_ws/src/officina_project/logs/step5_pick_place.csv"

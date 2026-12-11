@@ -18,6 +18,8 @@
   <depend>shape_msgs</depend>
   <depend>std_msgs</depend>
   <depend>eigen</depend>
+  <depend>rclcpp_action</depend>        <!-- 5.1b: server /pick_place -->
+  <depend>officina_interfaces</depend>  <!-- 5.1b: action PickPlace -->
 
   <!-- Runtime: SDF dei tool (geometria) e config MoveIt (SRDF, kinematics). -->
   <exec_depend>officina_gazebo</exec_depend>
