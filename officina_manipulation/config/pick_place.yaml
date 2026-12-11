@@ -20,10 +20,10 @@ pick_place_server:
     # Movimenti (Pilz Industrial Motion Planner)
     pilz_pipeline: pilz
     transfer_pipeline: pilz       # pilz = PTP ripetibile | ompl = RRTConnect
-    ptp_velocity_scaling: 0.2
-    ptp_acceleration_scaling: 0.2
-    lin_velocity_scaling: 0.1
-    lin_acceleration_scaling: 0.1
+    ptp_velocity_scaling: 0.4       # officina: era 0.2
+    ptp_acceleration_scaling: 0.4   # era 0.2
+    lin_velocity_scaling: 0.2       # era 0.1
+    lin_acceleration_scaling: 0.2   # era 0.1
     settle_time: 0.3              # [s sim]
     joint_limit_margin: 0.35      # [rad] IK delle pose "sopra" lontana dai finecorsa
     ik_seed_tolerance: 0.5        # [rad] ikNear: distanza massima dal seme per giunto
