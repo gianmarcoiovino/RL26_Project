@@ -4,10 +4,12 @@ gravity_check:
     base_link: world
     tip_link: tool0
     # Configurazioni del collaudo pick_place_test (a1..a7, rad), una riga per nome.
-    test_names: [home, sopra_A, gradino_a2]
+    test_names: [home, sopra_A, gradino_a2, sopra_dock, presa_dock]
     test_configs: [ 0.500, -0.785,  0.000, 1.396, 0.000,  0.611, 0.000,    # home (initial_positions.yaml del corso)
                    -1.520, -0.843, -0.107, 0.987, 0.082, -1.316, 1.530,    # sopra A (log 4a.5b)
-                    0.500, -0.685,  0.000, 1.396, 0.000,  0.611, 0.000]    # gradino di a2 (pd_step_test)
+                    0.500, -0.685,  0.000, 1.396, 0.000,  0.611, 0.000,    # gradino di a2 (pd_step_test)
+                    1.519, -1.490, -0.051, 1.177, 0.110, -0.477, 1.417,    # sopra DOCK, flangia a 180 gradi (5.1a, /compute_ik)
+                    1.516, -1.734, -0.053, 0.922, 0.112, -0.488, 1.426]    # presa sul pianale z 0.335 (5.1a, /compute_ik)
     n_samples: 2000
     seed: 1
     # Lamiera agganciata: stessi valori di pd_gravity.yaml
