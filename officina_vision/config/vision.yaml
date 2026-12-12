@@ -1,0 +1,18 @@
+# Visione markerless (Step 5b): server /locate_workpiece (scripts/workpiece_locator.py).
+# NB: workpiece_size e surface_z arrivano dal launch (da workpiece.yaml): non scriverli qui
+# (i parametri per nome di nodo vincono su quelli del launch).
+workpiece_locator:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: /overhead_camera/image
+    depth_topic: /overhead_camera/depth_image
+    info_topic: /overhead_camera/camera_info
+    world_frame: world
+    n_frames: 5               # coppie RGB + profondita' per goal (15 Hz: 0.33 s simulati)
+    timeout: 5.0              # [s simulati] senza abbastanza coppie -> ABORTED "nessuna immagine"
+    white_threshold: 230      # min(R, G, B) > soglia = lamiera (5b.0: lamiera 254, banco 198, tappetino 97-167)
+    area_tol: 0.35            # area della sagoma entro +-35 % di quella attesa (dimensioni e Z)
+    aspect_tol: 0.25          # rapporto dei lati entro +-25 % di 0.30/0.20
+    depth_tol: 0.015          # [m] Z mediana entro 1.5 cm da quella attesa (la lamiera e' alta 3 cm)
+    model: workpiece          # ign model -m workpiece -p: verita' per l'errore nel CSV
+    csv_path: ~/ros2_ws/src/officina_project/logs/step5b_vision.csv

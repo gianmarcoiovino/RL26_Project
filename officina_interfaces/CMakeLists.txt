@@ -8,6 +8,7 @@ find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/Dock.action"
   "action/PickPlace.action"
+  "action/LocateWorkpiece.action"   # 5b
 )
 
 ament_export_dependencies(rosidl_default_runtime)

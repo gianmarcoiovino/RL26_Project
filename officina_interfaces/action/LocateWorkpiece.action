@@ -1,0 +1,17 @@
+# Posa della lamiera sul banco dalla camera fissa, senza marker (Step 5b).
+# Server: officina_vision/workpiece_locator.py (sagoma dall'immagine RGB, Z dalla profondita', tf2).
+# Goal
+string label          # etichetta della riga in logs/step5b_vision.csv (vuota = "vis")
+---
+# Result
+bool success
+string message        # motivo del fallimento: nessuna immagine | lamiera non trovata | ...
+float64 x             # centro della faccia superiore della lamiera in world [m]
+float64 y
+float64 z             # quota della faccia superiore misurata con la profondita' [m]
+float64 yaw           # [rad] modulo pi, in (-pi/2, pi/2] (lamiera simmetrica)
+int32 n_frames        # coppie RGB + profondita' usate
+float64 duration      # [s simulati]
+---
+# Feedback
+int32 n_frames        # coppie raccolte finora

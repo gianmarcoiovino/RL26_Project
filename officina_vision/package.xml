@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>officina_vision</name>
+  <version>0.1.0</version>
+  <description>Visione markerless dell'officina (Step 5b): posa della lamiera sul banco dalla camera RGB-D fissa (sagoma con OpenCV, profondita', tf2), server dell'action LocateWorkpiece.</description>
+  <maintainer email="gianmarcoiovino@users.noreply.github.com">gianmarcoiovino</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>          <!-- Image, CameraInfo -->
+  <exec_depend>tf2_ros_py</exec_depend>           <!-- Buffer, TransformListener (Python) -->
+  <exec_depend>officina_interfaces</exec_depend>  <!-- action LocateWorkpiece -->
+  <exec_depend>officina_sim</exec_depend>         <!-- config/workpiece.yaml letto dal launch -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
