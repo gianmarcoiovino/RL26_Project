@@ -45,9 +45,11 @@ def _validate(cfg):
 
 
 def make_sdf(cfg):
-    if cfg.get('markers', 'aruco') != 'aruco':
-        raise ValueError("per ora è supportato solo markers: aruco")
-    _validate(cfg)
+    markers = cfg.get('markers', 'aruco')               # officina 5b: anche 'none'
+    if markers not in ('aruco', 'none'):
+        raise ValueError("markers: aruco | none")
+    if markers == 'aruco':
+        _validate(cfg)
     lx, ly, lz = cfg['size']
     m = cfg['mass']
     ixx, iyy, izz = _box_inertia(m, lx, ly, lz)
@@ -58,7 +60,7 @@ def make_sdf(cfg):
     tag_th = 0.0004          # spessore visual del tag (solo visual, niente collision)
 
     tags = []
-    for h in cfg['holes']:
+    for h in (cfg['holes'] if markers == 'aruco' else []):   # officina 5b
         uri = ar['texture_uri'].format(id=h['id'])
         tags.append(f"""
       <visual name="tag_{h['id']}">

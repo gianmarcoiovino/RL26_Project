@@ -11,7 +11,7 @@ workpiece:
   mu: 1.0                        # attrito, evita scivolamenti sul pianale/banco
 
   # Marcatori dei punti di foratura. Per ora solo "aruco".
-  markers: aruco
+  markers: none
   aruco:
     dictionary: DICT_4X4_50      # id 10 riservato al tag di docking
     marker_size: 0.05            # [m] lato del quadrato nero (6 moduli). Con 0.04 (3.6 px/modulo)
