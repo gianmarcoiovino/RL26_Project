@@ -17,7 +17,7 @@
       <visual name="handle2_v"><pose>-0.4 -0.368 0.66 0 0 0</pose><geometry><box><size>0.25 0.02 0.02</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
       <visual name="door_v"><pose>0.4 -0.356 0.37 0 0 0</pose><geometry><box><size>0.6 0.012 0.65</size></box></geometry><material><ambient>0.160 0.288 0.480 1</ambient><diffuse>0.2 0.36 0.6 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
       <visual name="door_handle_v"><pose>0.15 -0.368 0.45 0 0 0</pose><geometry><box><size>0.02 0.02 0.2</size></box></geometry><material><ambient>0.576 0.592 0.616 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
-      <visual name="work_mat_v"><pose>0 -0.15 0.801 0 0 0</pose><geometry><box><size>0.45 0.35 0.002</size></box></geometry><material><ambient>0.080 0.240 0.120 1</ambient><diffuse>0.1 0.3 0.15 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="work_mat_v"><pose>0 -0.10 0.801 0 0 0</pose><geometry><box><size>0.84 0.60 0.002</size></box></geometry><material><ambient>0.080 0.240 0.120 1</ambient><diffuse>0.1 0.3 0.15 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
       <collision name="pegboard_c"><pose>0 0.39 1.1 0 0 0</pose><geometry><box><size>1.6 0.02 0.6</size></box></geometry></collision>
       <visual name="pegboard_v"><pose>0 0.39 1.1 0 0 0</pose><geometry><box><size>1.6 0.02 0.6</size></box></geometry><material><ambient>0.216 0.232 0.256 1</ambient><diffuse>0.27 0.29 0.32 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
       <collision name="vise_base_c"><pose>0.6 0.22 0.825 0 0 0</pose><geometry><box><size>0.16 0.12 0.05</size></box></geometry></collision>
@@ -33,3 +33,4 @@
     </link>
   </model>
 </sdf>
+<!-- officina 5b: tappetino allargato, fondo scuro per la visione -->
