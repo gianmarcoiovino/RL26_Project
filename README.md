@@ -1,292 +1,366 @@
-# Officina robotica — Robotics Lab 2026
+# Officina robotica
 
-Postazione di foratura in officina: un robot mobile **fra2mo** porta una lamiera alla cella, un **KUKA LBR iiwa 14** la preleva con una ventosa, la fora nei punti rilevati dalla camera e la riconsegna.
+Progetto finale del corso Robotics Lab 2026 (Prof. M. Selvaggio).
 
-| Voce | Valore |
-|---|---|
-| ROS | 2 Humble (Ubuntu 22.04 nel container) |
-| Simulatore | Ignition Gazebo **Fortress 6** (comando `ign gazebo`, non `gz`) |
-| Stato | Step 2 (mondo) ✅ · Step 3a (robot nel mondo) ✅ · Step 3b (tool, lamiera, DetachableJoint) 🔶 implementato, in verifica |
+Un robot mobile fra2mo porta una lamiera dalla sua postazione alla cella di lavoro di un KUKA LBR iiwa 14. Nav2 lo guida fino all'ingresso della corsia, poi un docking visivo su un tag ArUco lo ferma sul punto di carico. Il braccio, controllato in coppia, prende la lamiera dal pianale e la appoggia sul banco. Una camera RGB-D fissa ne misura la posa senza marker; il braccio la riprende in quella posa e la rimette sul fra2mo, che torna alla postazione di partenza. Un orchestratore coordina il tutto con action ROS 2: ogni fase parte solo quando la precedente è finita.
+Nella [prova con l'operatore](#prova-con-loperatore), tra le fasi 3 e 4 la missione aspetta che qualcuno sposti la lamiera sul banco: la camera la ritrova dove è stata lasciata.
 
----
 
-## 1. Avvio rapido dopo un riavvio del PC
+![Pianta dell'officina](officina_navigation/maps/officina_topview.png)
 
-### Terminale 1 — avvia il container (sull'host)
+*Pianta dell'officina nel frame `world` (12 × 8 m)*
 
-```bash
-~/Desktop/RoboticsLAB/ros2_docker_scripts/./docker_run_container.sh
-```
-Nel wizard scegli **immagine 2** (`rl26_image1510`) e la cartella **`Desktop/RL26project`**.
+## La missione
 
-> Se lo script segnala che il container `rl26_image1510_cont` esiste già (era solo fermo):
-> ```bash
-> docker start -ai rl26_image1510_cont
-> ```
-
-### Terminale 1 — dentro il container: build e lancio (versione più recente)
-
-```bash
-cd ~/ros2_ws
-source /opt/ros/humble/setup.bash
-colcon build --packages-up-to officina_sim --symlink-install
-source install/setup.bash
-ros2 launch officina_sim scene.launch.py
-```
-
-Si apre Gazebo con l'officina, l'iiwa sul piedistallo, il fra2mo a HOME (x −5.0, y −2.5) con la lamiera sul pianale e i due tool nella rastrelliera.
-Per lanciare uno step precedente vedi §2.
-
-Con `--symlink-install` la build serve solo quando aggiungi file o modifichi `CMakeLists.txt`/`package.xml`/`setup.py`; per modifiche a launch, xacro, sdf e yaml basta rilanciare.
-
-### Terminali successivi (sull'host)
-
-```bash
-docker exec -it rl26_image1510_cont bash
-source ~/ros2_ws/install/setup.bash
-```
-
----
-
-## 2. Gli step del progetto e come lanciarne uno
-
-Il progetto è sviluppato a strati: ogni step aggiunge un pezzo e ha un proprio branch (o commit) su GitHub.
-
-| Step | Contenuto | Dove si trova | Build | Lancio |
-|---|---|---|---|---|
-| 2 | mondo officina + camera RGB-D fissa | commit `d0b65c7` | `--packages-up-to officina_gazebo` | `ros2 launch officina_gazebo world.launch.py` |
-| 3a | + iiwa su piedistallo, fra2mo con pianale, LiDAR e D435 | commit `3034c1b` (e `main`) | `--packages-up-to officina_gazebo` | `ros2 launch officina_gazebo sim.launch.py` |
-| 3b | + tool (ventosa, trapano), lamiera con tag ArUco, DetachableJoint | branch `step3b-tools-detachable` | `--packages-up-to officina_sim` | `ros2 launch officina_sim scene.launch.py` |
-
-Ogni step contiene anche i launch degli step precedenti: dallo Step 3b si possono lanciare anche `world.launch.py` e `sim.launch.py`.
-
-### Passare a uno step intermedio
-
-```bash
-cd ~/ros2_ws/src/officina_project
-git status                          # deve essere "pulito": prima committa o salva le modifiche
-git fetch origin
-git switch --detach 3034c1b         # oppure: git switch step3b-tools-detachable / git switch main
-
-cd ~/ros2_ws
-rm -rf build/officina_* install/officina_*     # vedi nota sotto
-colcon build --packages-up-to officina_gazebo --symlink-install   # pacchetto indicato nella tabella
-source install/setup.bash
-ros2 launch officina_gazebo sim.launch.py      # comando indicato nella tabella
-```
-
-Per tornare alla versione di lavoro: `git switch step3b-tools-detachable` (o `main`), poi di nuovo pulizia, build e `source`.
-
-**Perché cancellare `build/officina_*` e `install/officina_*`:** con `--symlink-install` i file installati sono collegamenti ai sorgenti. Cambiando step, i file che non esistono in quella versione lasciano collegamenti rotti, e i pacchetti di step successivi (es. `officina_sim`) restano installati anche se non esistono più. I repo del corso (`ros2_iiwa`, `ros2_fra2mo`) non vanno ricompilati.
-
-> Opzionale, per avere nomi invece di hash:
-> `git branch step2 d0b65c7 && git branch step3a 3034c1b && git push origin step2 step3a`
-
----
-
-## 3. Comandi di lancio
-
-| Comando | Cosa avvia | Da step |
-|---|---|---|
-| `ros2 launch officina_gazebo world.launch.py` | solo il mondo | 2 |
-| `ros2 launch officina_gazebo spawn_robots.launch.py` | solo i robot (con un mondo già aperto) | 3a |
-| `ros2 launch officina_gazebo sim.launch.py` | mondo + iiwa + fra2mo | 3a |
-| `ros2 launch officina_sim props.launch.py` | solo tool + lamiera + bridge attach/detach (con `sim` già avviato) | 3b |
-| `ros2 launch officina_sim scene.launch.py` | `sim` + tool + lamiera: scena completa | 3b |
-
-### Argomenti
-
-| Launch | Argomento | Default | Significato |
+| # | Fase | Chi | Action |
 |---|---|---|---|
-| `world` | `gui` | `true` | `false` = solo server, senza finestra |
-| `world` | `paused` | `false` | parte in pausa |
-| `world` | `verbose` | `3` | verbosità Gazebo 0–4 |
-| `world` | `bridge_points` | `false` | pubblica anche la point cloud della camera fissa |
-| `world` | `world` | `officina.sdf` | file SDF del mondo |
-| `world` | `extra_resource_paths` | — | percorsi modelli aggiuntivi |
-| `spawn_robots` | `spawn_iiwa` / `spawn_fra2mo` | `true` | spawn del singolo robot |
-| `spawn_robots` | `iiwa_controller` | `iiwa_arm_trajectory_controller` | controller del braccio |
-| `spawn_robots` | `command_interface` | `position` | `position` / `velocity` / `effort` |
-| `spawn_robots` | `fra2mo_x`, `fra2mo_y`, `fra2mo_yaw` | `-5.0`, `-2.5`, `0.0` | posa HOME del fra2mo |
-| `spawn_robots` | `deck_top_z` | `0.30` | quota del pianale |
-| `sim` | `spawn_delay` | `3.0` | secondi tra apertura mondo e spawn robot |
-| `scene`, `props` | `workpiece_location` | `fra2mo` | `fra2mo` = lamiera sul pianale a HOME (scena della missione); `bench` = lamiera sul banco sotto la camera (test visione) |
-| `props` | `workpiece_config` | `officina_sim/config/workpiece.yaml` | geometria lamiera e punti di foratura |
-| `props` | `props_config` | `officina_sim/config/props.yaml` | posizioni tool e sequenza di sganci iniziale |
+| 1 | HOME (−5.0, −2.5) → ingresso corsia (2.9, −0.6) | fra2mo | `NavigateToPose` |
+| 2 | docking sul tag fino al punto di carico (3.95, −0.6) | fra2mo | `Dock` |
+| 3 | lamiera dal pianale alla zona A del banco (4.00, 0.70) | iiwa | `PickPlace` |
+| 4 | posa della lamiera sul banco | camera fissa | `LocateWorkpiece` |
+| 5 | lamiera dal banco, nella posa misurata, al pianale | iiwa | `PickPlace` |
+| 6 | punto di carico → HOME | fra2mo | `NavigateToPose` |
 
-Gli argomenti di un launch incluso si possono passare al launch che lo include, es.:
-`ros2 launch officina_sim scene.launch.py gui:=false workpiece_location:=bench`
 
----
+## Architettura
 
-## 4. Step 3b — tool, lamiera, DetachableJoint
+```mermaid
+flowchart LR
+    orch["orchestrator"]
+    nav["Nav2 + AMCL"]
+    dock["visual_dock"]
+    aruco["aruco_single"]
+    loc["workpiece_locator"]
+    pp["pick_place_server"]
+    mg["move_group (Pilz)"]
+    pd["pd_gravity_controller"]
+    gz[("Gazebo: fra2mo, iiwa, lamiera")]
 
-### Cosa è stato fatto
-- **Tool A (ventosa) e Tool B (trapano)** — `officina_gazebo/models/tool_suction`, `tool_drill`: modelli SDF dinamici a primitive (in futuro mesh CATIA cambiando solo `<geometry>`). Stessa flangia, corpo e colletto Ø 0.10 m: il colletto appoggia sul bordo della tasca a U della rastrelliera (z 0.66), ventosa e punta restano sospese nella tasca. Stessa presa per entrambi.
-- **Lamiera** 0.30 × 0.20 × 0.03 m, 0.5 kg — SDF **generato** da `officina_sim/config/workpiece.yaml`: 4 punti di foratura fissi, un tag ArUco `DICT_4X4_50` (id 1–4, lato 4 cm) per punto, foro al centro del tag. Lo stesso yaml sarà la ground truth per l'errore di foratura.
-- **4 DetachableJoint** (giunti fissi comandati via topic):
-
-  | Giunto | Parent → child | Plugin in | Topic |
-  |---|---|---|---|
-  | presa ventosa | `iiwa/link_7` → `tool_suction` | xacro iiwa | `/iiwa/tool_suction/{attach,detach}` |
-  | presa trapano | `iiwa/link_7` → `tool_drill` | xacro iiwa | `/iiwa/tool_drill/{attach,detach}` |
-  | aspirazione | `tool_suction` → `workpiece` | modello ventosa | `/tool_suction/workpiece/{attach,detach}` |
-  | morsetto | `fra2mo/base_footprint` → `workpiece` | xacro fra2mo | `/fra2mo/clamp/{attach,detach}` |
-
-- **Nodo `props_manager`** (pacchetto `officina_sim`): attende che il controller del braccio sia `active`, spawna tool e lamiera (posa del pianale letta dal TF `base_footprint → deck_link`), sgancia tutti i giunti, attende l'appoggio della lamiera, riaggancia il morsetto e pubblica `/officina/sim_ready = true`.
-- **Colori in Gazebo** per piedistallo e pianale (`<gazebo reference>`).
-
-### Regole dei DetachableJoint in Fortress
-- Il giunto **nasce agganciato** appena esiste il child, alla posa relativa del momento: lo stato iniziale voluto lo impone `props_manager`.
-- Il child deve essere un **corpo libero**: la lamiera non può essere agganciata a morsetto e ventosa insieme. Presa dal fra2mo: `clamp/detach` → `workpiece/attach`. Riconsegna: l'inverso.
-- `attach` salda alla posa **corrente**: il braccio deve essere già nella posa di presa.
-
-### Test manuali (secondo terminale, scena avviata)
-```bash
-ros2 topic echo --once /officina/sim_ready            # data: true = scena pronta
-
-# morsetto: la lamiera deve seguire il fra2mo
-ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.2}}"
-ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{}"
-
-# sgancio / riaggancio manuale di un giunto
-ros2 topic pub --once /fra2mo/clamp/detach std_msgs/msg/Empty "{}"
-ros2 topic pub --once /fra2mo/clamp/attach std_msgs/msg/Empty "{}"
-
-# tag ArUco visti dalla camera fissa (scena con workpiece_location:=bench)
-ros2 run officina_sim check_workpiece_tags            # attesi id 1-4, lato ≈ 22 px; immagine in /tmp
-
-# SDF della lamiera generato dallo yaml
-ros2 run officina_sim workpiece_sdf --config $(ros2 pkg prefix officina_sim)/share/officina_sim/config/workpiece.yaml
+    orch -->|NavigateToPose| nav
+    orch -->|Dock| dock
+    orch -->|LocateWorkpiece| loc
+    orch -->|PickPlace| pp
+    orch -.->|"/initialpose"| nav
+    gz -->|camera di bordo| aruco
+    aruco -->|posa del tag| dock
+    gz -->|camera fissa RGB-D| loc
+    nav -->|"/cmd_vel"| gz
+    dock -->|"/cmd_vel"| gz
+    pp -->|MoveGroup| mg
+    mg -->|FollowJointTrajectory| pd
+    pd -->|coppie ai giunti| gz
+    pp -.->|"attach / detach"| gz
 ```
 
-TCP rispetto alla faccia superiore della flangia del tool: ventosa 0.100 m, trapano 0.102 m.
+| Action | Tipo | Server |
+|---|---|---|
+| `/navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | `bt_navigator` (Nav2) |
+| `/dock` | `officina_interfaces/action/Dock` | `visual_dock` |
+| `/locate_workpiece` | `officina_interfaces/action/LocateWorkpiece` | `workpiece_locator` |
+| `/pick_place` | `officina_interfaces/action/PickPlace` | `pick_place_server` |
+| `/pd_gravity_controller/follow_joint_trajectory` | `control_msgs/action/FollowJointTrajectory` | `pd_gravity_controller` |
 
----
+**Braccio.** Il controllo in coppia è un nodo mio, `pd_gravity_controller`: legge `/joint_states` e scrive le coppie su un `JointGroupEffortController` a 500 Hz con la legge che ho studiato al corso di FoR di Siciliano.
 
-## 5. Verifiche veloci (secondo terminale)
+    τ = Kp (q_d − q) − Kd q̇ + g(q_d)
 
-```bash
-# controller del braccio: devono risultare "active"
-ros2 control list_controllers
+dove g(q) viene da KDL sull'URDF e tiene conto della lamiera quando è agganciata. Lo stesso nodo fa da server di `FollowJointTrajectory`, quindi MoveIt lo usa come un controller qualsiasi. Non ho usato il `JointTrajectoryController` in effort perché in Humble non ha un ingresso di coppia in feedforward e la gravità non si può compensare.
 
-# sensori
-ros2 topic hz /lidar
-ros2 topic hz /overhead_camera/image
-ros2 topic hz /fra2mo/camera/image
+I moti sono pianificati con Pilz: PTP per i trasferimenti, LIN (traiettoria rettilinea in spazio cartesiano) negli ultimi 10 cm di presa e rilascio. Le configurazioni sopra i punti di presa vengono da una IK, accettata solo se resta vicina al seme: a ogni run il braccio passa per le stesse configurazioni.
 
-# muovi il braccio (7 giunti, 3 s)
-ros2 topic pub --once /iiwa_arm_trajectory_controller/joint_trajectory trajectory_msgs/msg/JointTrajectory \
-"{joint_names: [joint_a1, joint_a2, joint_a3, joint_a4, joint_a5, joint_a6, joint_a7],
-  points: [{positions: [0.0, 0.5, 0.0, -1.2, 0.0, 1.0, 0.0], time_from_start: {sec: 3}}]}"
+La presa è un DetachableJoint di Gazebo tra `link_7` e la lamiera; un secondo giunto, il "morsetto", la tiene sul pianale durante la navigazione. I due non sono mai agganciati insieme.
 
-# muovi il fra2mo in avanti (Ctrl+C per smettere, poi ferma con il comando successivo)
-ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.2}}"
-ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{}"
+**Robot mobile.** La mappa è stata costruita una volta con slam_toolbox ed esplorazione autonoma (explore_lite), poi spostata nel frame `world`. In missione AMCL localizza il robot su questa mappa fissa, così Nav2 e MoveIt usano le stesse coordinate. Rispetto alla configurazione del corso cambiano `robot_radius` (0.21 m, il pianale sporge dal corpo), `inflation_radius` (0.5 m) e AMCL, che aggiorna la stima ogni 5 cm o 3° e dà più peso al LiDAR (`z_hit` 0.9, `sigma_hit` 0.2, 120 raggi). Serve perché l'odometria del fra2mo sovrastima le rotazioni di circa l'11 %: con i parametri del corso AMCL arrivava all'ingresso della corsia con errori fino a 0.74 m e il tag poteva finire fuori dal campo della camera.
 
-# immagini delle camere
-ros2 run rqt_image_view rqt_image_view
+Il docking è un controllo visivo basato sulla posa (PBVS). `aruco_ros` stima la posa del tag id 10 (dizionario ArUco, lato 13.5 cm) nel frame `base_footprint`; `visual_dock` ne ricava gli errori rispetto al punto di carico, segue l'asse del tag e alla fine corregge l'orientamento sulla media di 15 misure. Se l'errore laterale resta sopra 10 mm arretra e riprova, al massimo due volte.
+
+**Visione.** La lamiera non ha marker. Una camera RGB-D fissa, 1.84 m sopra il pavimento e rivolta verso il banco, ne misura la posa dopo il primo trasferimento. Per ogni goal `workpiece_locator` prende 5 coppie RGB e profondità con lo stesso timestamp e su ciascuna:
+
+1. isola i pixel bianchi (min(R, G, B) > 230: la lamiera è a 254, il banco intorno a 200, il tappetino che ho messo verde è tra 100 e 165) e li ripulisce con apertura e chiusura morfologica per definire meglio i contorni;
+2. tiene il contorno esterno con area e rapporto dei lati compatibili con una lamiera 0.30 × 0.20 m vista da quella distanza, e ne ricava centro e lato lungo con `minAreaRect`;
+3. prende come Z la mediana della profondità dentro la sagoma, scartandola se si discosta più di 1.5 cm da quella attesa;
+4. con le opportune formule de-proietta centro e lato lungo con la matrice intrinseca K letta da `camera_info` e porta i punti nel frame `world` con tf2.
+
+Il risultato è la mediana sulle 5 coppie di x, y, z e yaw (modulo π, perché la lamiera è simmetrica). La profondità serve a de-proiettare il pixel, che da solo individua una direzione e non un punto, e fa da controllo di coerenza. Per avere più contrasto ho scelto il tappetino scuro del banco. Dettagli e prove in [docs/visione_5b.md](docs/visione_5b.md).
+
+Prima della seconda presa l'orchestrator controlla che la posa misurata stia nella zona in cui il braccio può riprendere la lamiera: centro a 0.66–0.71 m dalla base, x tra 3.75 e 4.01 m, yaw tra −0.45 e +0.25 rad. Più vicino alla base la IK esce dalla tolleranza attorno al seme, più lontano ρ supera 0.6 (vedi [Controllore PD](#controllore-pd)), con yaw maggiori è il giunto a7 a uscirne, e verso +x il fondo della lamiera passerebbe sotto lo spigolo del banco durante il PTP verso HOME. Fuori dalla zona la missione si ferma con il braccio in HOME.
+
+**Coordinamento.** `orchestrator` è client delle quattro action e manda ogni goal all'esito del precedente: nella missione non ci sono attese a tempo. Esito e durata di ogni fase finiscono in `logs/step5_mission.csv`.
+
+## Struttura del repository
+
+```
+officina_project/
+├── project_docker/          Dockerfile e script per immagine e container
+├── officina_gazebo/         mondo officina.sdf, modelli, launch di mondo e spawn dei robot
+├── officina_description/    xacro di iiwa (con piedistallo) e fra2mo (pianale, camera), controller
+├── officina_sim/            lamiera, DetachableJoint, scena completa, planning scene della cella
+├── officina_control/        controllore PD con compensazione di gravità, verifica dei guadagni
+├── officina_moveit_config/  SRDF, controller per MoveIt (JTC o PD), launch di move_group
+├── officina_manipulation/   libreria di moto (PTP, LIN, IK), server PickPlace
+├── officina_interfaces/     Dock.action, PickPlace.action, LocateWorkpiece.action
+├── officina_navigation/     mappe, Nav2 e AMCL, esplorazione, docking visivo
+├── officina_vision/         visione markerless della lamiera (workpiece_locator)
+├── officina_orchestrator/   orchestrator, mission.yaml, full_mission.launch.py
+├── scripts/                 grafici offline
+└── docs/                    comandi utili durante la missione, visione
 ```
 
-Valori attesi (CPU, senza GPU, Step 3a): RTF ≈ 0.55, `/lidar` ≈ 9–10 Hz, camere ≈ 13–15 Hz in tempo simulato.
-`ros2 topic hz` misura in tempo reale: frequenza simulata ≈ valore / RTF.
+## Installazione
 
-### Warning innocui
-`ColladaLoader ... 'COLOR' not supported`, `ign_ros2_control plugin got renamed to gz_ros2_control`, avvisi QML `onFoo`, `libEGL ... Permission denied` (nel container manca la GPU).
+### Sorgenti
 
----
+Il container monta come `~/ros2_ws/src` la cartella che contiene il repository. Nella stessa cartella vanno le tre dipendenze esterne, che non fanno parte del repo:
 
-## 6. Chiusura
+| Cartella | Origine | A cosa serve |
+|---|---|---|
+| `ros2_iiwa` | repository del corso | modello e configurazioni MoveIt dell'iiwa |
+| `ros2_fra2mo` | repository del corso (provato al commit `af2bf7b`) | modello del fra2mo, `slam.yaml` |
+| `m-explore-ros2` | explore_lite, copia del Classwork 3 con `map_merge` escluso | solo per rifare la mappa |
 
-`Ctrl+C` nel terminale del launch. Se resta un Gazebo appeso:
-```bash
-pkill -f "ign gazebo"
-```
-Per uscire dal container: `exit` (il container si ferma; al prossimo avvio vedi §1).
-
----
-
-## 7. Salvare il lavoro su GitHub (dal container)
+I repository del corso non sono modificati: dove serviva un file diverso, il progetto ne ha una copia propria.
 
 ```bash
-cd ~/ros2_ws/src/officina_project
-git pull --rebase             # prendi le modifiche fatte altrove (es. dal web)
-git add -A
-git commit -m "descrizione"
-git push                      # utente: gianmarcoiovino, password: token GitHub
+mkdir -p ~/RL26project && cd ~/RL26project
+git clone -b step5-mission https://github.com/gianmarcoiovino/RL26_Project.git officina_project
+git clone https://github.com/RoboticsLab2026/ros2_iiwa.git
+git clone https://github.com/RoboticsLab2026/ros2_fra2mo.git
+git clone --depth 1 https://github.com/gianmarcoiovino/ClassWork3.git /tmp/ClassWork3
+cp -r /tmp/ClassWork3/m-explore-ros2 .
 ```
 
-### File ricevuti in uno zip
-Estrarre **da terminale** con `unzip -o`, che sovrascrive solo i file contenuti nell'archivio:
+Il repo va clonato con il nome `officina_project`, perché i percorsi dei CSV lo usano. Il Classwork 3 va clonato fuori dalla cartella: contiene un'altra copia di `ros2_fra2mo` e colcon si fermerebbe per i pacchetti duplicati.
+
+### Immagine Docker
+
 ```bash
-unzip -o ~/Downloads/<file>.zip -d ~/Desktop/RL26project/
-```
-Non usare "Estrai qui" del gestore grafico se lo zip contiene una cartella `officina_project/`: rispondendo "Sostituisci" cancella la cartella esistente, `.git` compreso (ripristino: riclonare il branch da GitHub e ricopiare i file).
-
-### Branch: un ramo per ogni step
-
-Un **branch** è una linea di sviluppo separata dentro lo stesso repository; tecnicamente è
-solo un puntatore a un commit, che avanza a ogni nuovo commit sul branch.
-
-```
-main:         A ── B ── C                    ← versione "buona", funzionante
-                         \
-step3b:                   D ── E             ← lavori qui senza toccare main
+cd ~/RL26project/officina_project/project_docker
+./docker_build_image.sh project-img
 ```
 
-**Regola del progetto:** ogni step si sviluppa in un branch dedicato, creato da `main`.
-Quando lo step è verificato viene unito in `main` e il branch **resta conservato** su GitHub,
-così ogni versione funzionante è recuperabile e la storia mostra lo sviluppo a strati.
+L'immagine parte da `osrf/ros:humble-desktop` e aggiunge Gazebo Fortress con `ros_gz`, slam_toolbox, Nav2, aruco_ros, ros2_control con `ign_ros2_control` e MoveIt 2.
 
-Comandi base:
+### Container
+
 ```bash
-git branch                     # elenca i branch, * = quello attuale
-git switch -c step3b           # crea il branch step3b e ci passa
-git switch main                # torna su main
-git push -u origin step3b      # pubblica il branch su GitHub (la prima volta)
-git merge step3b               # (stando su main) unisce step3b in main
+./docker_run_container.sh
 ```
 
-Ciclo completo di uno step:
+Senza argomenti usa l'immagine `project-img`, chiama il container `project-img_cont`, monta `~/RL26project` in `~/ros2_ws/src` e abilita X11 per Gazebo e RViz. Il container parte con `--rm`: all'uscita si perdono `build/` e `install/`, mentre sorgenti e `logs/` restano sull'host. Per un altro terminale basta rilanciare lo stesso script (a container acceso apre una nuova shell) o usare `docker_connect.sh`.
+
+### Build
+
+Nel container:
+
 ```bash
-git switch main && git pull --rebase       # parti da main aggiornato
-git switch -c step3b                       # nuovo branch per lo step
-# ... lavoro + commit ...
-git push -u origin step3b                  # salva il branch su GitHub
-# step verificato:
-git switch main && git merge step3b && git push
-# il branch step3b NON si cancella
+cd ~/ros2_ws
+colcon build --packages-up-to officina_orchestrator --symlink-install
+source install/setup.bash
 ```
 
----
+`officina_orchestrator` dipende da tutti gli altri pacchetti,
 
-## 8. Struttura del workspace
+## Avvio della missione
 
-```
-~/ros2_ws/src/                    (= ~/Desktop/RL26project/ sull'host)
-├── ros2_iiwa/                    repo del corso, non modificato
-├── ros2_fra2mo/                  repo del corso, non modificato
-└── officina_project/             questo repository
-    ├── officina_gazebo/          mondo officina.sdf, modelli (anche tool_suction, tool_drill,
-    │                             texture lamiera), launch (world, spawn_robots, sim)
-    ├── officina_description/     xacro iiwa+piedistallo, fra2mo+pianale+D435, DetachableJoint, controller
-    └── officina_sim/             props_manager, generatore SDF lamiera, check tag ArUco,
-                                  config (workpiece.yaml, props.yaml), launch (props, scene)
+```bash
+ros2 launch officina_orchestrator full_mission.launch.py
 ```
 
-I pacchetti `iiwa_description` e `ros2_fra2mo` devono essere presenti nello stesso workspace: `colcon build --packages-up-to officina_sim` (o `officina_gazebo`) li compila automaticamente.
-`officina_sim` dipende da `officina_gazebo` e non viceversa: per questo la scena completa è composta in `officina_sim/launch/scene.launch.py` invece di modificare `sim.launch.py`.
+Il launch include quelli dei singoli pacchetti e li avvia a eventi, senza ritardi fissi:
 
-## 9. Nomi principali
+1. Gazebo con l'officina, l'iiwa in coppia e il fra2mo a HOME con la lamiera sul pianale;
+2. a scena pronta (`/officina/sim_ready`): Nav2 con AMCL, `move_group`, gli ostacoli della cella nella planning scene, il docking, la visione e l'orchestrator;
+3. caricata la planning scene, il server `/pick_place`.
 
-| Tipo | Nome |
+L'orchestrator aspetta i quattro server e `bt_navigator` attivo, poi parte. A fine missione scrive `=== missione COMPLETATA in ... s simulati` e termina; il resto rimane acceso per i controlli e Ctrl+C chiude tutto. Ho deciso di spegnere per default alcuni tool che comunque si posso richiamare tramite terminale: RViz è spento per non rallentare la simulazione: su CPU (RTF 0.25–0.3) la missione dura circa 10 minuti reali.
+
+Per una seconda missione senza riavviare, con il fra2mo di nuovo a HOME:
+
+```bash
+ros2 run officina_orchestrator orchestrator.py --ros-args --params-file \
+  $(ros2 pkg prefix officina_orchestrator)/share/officina_orchestrator/config/mission.yaml \
+  -p bench_pose:="[4.0, 0.7, 0.0]" -p iiwa_base_xy:="[4.0, 0.0]"
+```
+
+### Prova con l'operatore
+
+Mostra che la visione non dipende da dove il braccio ha lasciato la lamiera. Con `wait_operator: true` l'orchestrator, dopo il rilascio sul banco, aspetta il messaggio `/officina/operator_done` prima di chiamare la camera. Non sa dove è stata messa la lamiera: lo scopre dalla misura.
+
+```bash
+sed 's/wait_operator: false/wait_operator: true/' \
+  $(ros2 pkg prefix officina_orchestrator)/share/officina_orchestrator/config/mission.yaml > /tmp/mission_operatore.yaml
+ros2 launch officina_orchestrator full_mission.launch.py mission_config:=/tmp/mission_operatore.yaml
+```
+
+In un altro terminale, dopo la riga `[operatore] in attesa`, si sposta la lamiera sul banco (x, y, yaw) e si manda l'evento:
+
+```bash
+operatore() { read qz qw < <(awk -v a=$3 'BEGIN{printf "%.6f %.6f\n", sin(a/2), cos(a/2)}')
+  ign service -s /world/officina/set_pose --reqtype ignition.msgs.Pose --reptype ignition.msgs.Boolean \
+    --timeout 3000 --req "name: \"workpiece\", position: {x: $1, y: $2, z: 0.816}, orientation: {z: $qz, w: $qw}" \
+  && sleep 1 && ros2 topic pub --once /officina/operator_done std_msgs/msg/Empty "{}"; }
+operatore 3.85 0.684 -0.30
+```
+
+La posa scelta deve stare nella zona di ripresa descritta in [Architettura](#architettura); fuori dalla zona la missione si ferma prima della seconda presa.
+
+### Seguire la missione
+
+Da un altro terminale del container:
+
+```bash
+# camera del fra2mo con il tag rilevato
+ros2 run rqt_image_view rqt_image_view /aruco_single/result
+
+# camera fissa con la sagoma della lamiera (si aggiorna a ogni misura)
+ros2 run rqt_image_view rqt_image_view /workpiece_locator/debug
+
+# RViz di Nav2: mappa, costmap, percorso (pesante su CPU)
+ros2 run rviz2 rviz2 -d $(ros2 pkg prefix officina_navigation)/share/officina_navigation/rviz/navigation.rviz --ros-args -p use_sim_time:=true
+
+# log di un nodo in diretta: orchestrator, visual_dock, workpiece_locator, pick_place_server...
+logs() { ros2 topic echo /rosout | grep --line-buffered -A1 "name: $1" | grep --line-buffered "msg:"; }
+logs orchestrator
+
+# una riga per fase, quando la fase finisce
+tail -f ~/ros2_ws/src/officina_project/logs/step5_mission.csv
+
+# posa stimata da AMCL e posa vera in Gazebo
+timeout 5 ros2 run tf2_ros tf2_echo map base_footprint 2>/dev/null | grep -m1 -A2 Translation
+ign model -m fra2mo -p | grep -A2 XYZ
+ign model -m workpiece -p | grep -A2 XYZ      # z 0.315 sul pianale, 0.815 sul banco
+
+# grafo dei nodi, a missione in corso
+rqt_graph
+```
+
+Altri comandi (stato delle action, CSV dei singoli server, log del controllore) in [docs/comandi_missione.md](docs/comandi_missione.md).
+
+## Lanci separati
+
+Ogni parte si può avviare da sola. Il braccio usa il `JointTrajectoryController` in posizione se non si passa `command_interface:=effort` a scena, MoveIt e server.
+
+| Launch | Cosa avvia |
 |---|---|
-| Mondo | `officina` |
-| Modelli | `iiwa`, `fra2mo`, `tool_suction`, `tool_drill`, `workpiece` |
-| Topic camera fissa | `/overhead_camera/{image, depth_image, camera_info}` |
-| Topic fra2mo | `/lidar`, `/cmd_vel`, `/model/fra2mo/odometry`, `/fra2mo/camera/{image, depth_image, camera_info}` |
-| Topic DetachableJoint | `/iiwa/tool_suction/*`, `/iiwa/tool_drill/*`, `/tool_suction/workpiece/*`, `/fra2mo/clamp/*` (`attach`, `detach`) |
-| Topic stato scena | `/officina/sim_ready` (`std_msgs/Bool`, latched) |
-| Controller | `joint_state_broadcaster`, `iiwa_arm_trajectory_controller` |
-| Action braccio | `/iiwa_arm_trajectory_controller/follow_joint_trajectory` |
-| Frame | `world`, `link_7`, `tool0`, `overhead_camera_optical_frame`, `odom`, `base_footprint`, `deck_link`, `laser_frame` |
+| `officina_sim scene.launch.py` | Gazebo, iiwa, fra2mo, lamiera. Argomenti: `command_interface`, `workpiece_location` (`fra2mo` o `bench`), `fra2mo_x`, `fra2mo_y`, `fra2mo_yaw` |
+| `officina_moveit_config moveit.launch.py` | `move_group` con Pilz e OMPL, RViz (`start_rviz:=false` per spegnerla) |
+| `officina_manipulation pick_place_server.launch.py` | server `/pick_place` |
+| `officina_vision vision.launch.py` | server `/locate_workpiece` (camera fissa) |
+| `officina_navigation navigation.launch.py` | map_server, AMCL, Nav2, TF statico `world → map` |
+| `officina_navigation docking.launch.py` | `aruco_single` e server `/dock` |
+| `officina_navigation explore.launch.py` | slam_toolbox, Nav2 ed explore_lite per rifare la mappa ([istruzioni](officina_navigation/maps/README.md)) |
+| `officina_manipulation pick_place_test.launch.py` | collaudo del pick & place senza action |
+
+Solo la visione, con la lamiera sul banco:
+
+```bash
+ros2 launch officina_sim scene.launch.py workpiece_location:=bench command_interface:=effort
+ros2 launch officina_vision vision.launch.py
+ros2 action send_goal /locate_workpiece officina_interfaces/action/LocateWorkpiece "{label: prova}"
+# sposta e ruota la lamiera (yaw −0.30 rad), poi ripeti il goal
+ign service -s /world/officina/set_pose --reqtype ignition.msgs.Pose --reptype ignition.msgs.Boolean \
+  --timeout 3000 --req 'name: "workpiece", position: {x: 3.85, y: 0.684, z: 0.816}, orientation: {z: -0.1494, w: 0.9888}'
+```
+
+Solo il braccio, con il fra2mo già fermo sul punto di carico (un comando per terminale, ognuno dopo che il precedente è pronto):
+
+```bash
+ros2 launch officina_sim scene.launch.py fra2mo_x:=3.95 fra2mo_y:=-0.6 command_interface:=effort
+ros2 launch officina_moveit_config moveit.launch.py command_interface:=effort start_rviz:=false
+ros2 run officina_sim cell_scene --ros-args --params-file \
+  $(ros2 pkg prefix officina_sim)/share/officina_sim/config/cell_scene.yaml -p use_sim_time:=true
+ros2 launch officina_manipulation pick_place_server.launch.py command_interface:=effort
+ros2 action send_goal /pick_place officina_interfaces/action/PickPlace \
+  "{from_station: fra2mo, from_x: 3.95, from_y: -0.60, from_yaw: 0.0,
+    to_station: bench, to_x: 4.00, to_y: 0.70, to_yaw: 0.0}" --feedback
+```
+
+Solo il fra2mo:
+
+```bash
+ros2 launch officina_sim scene.launch.py
+ros2 launch officina_navigation navigation.launch.py
+ros2 launch officina_navigation docking.launch.py
+ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
+  "{pose: {header: {frame_id: map}, pose: {position: {x: 2.9, y: -0.6}, orientation: {w: 1.0}}}}"
+ros2 action send_goal /dock officina_interfaces/action/Dock "{label: prova}" --feedback
+```
+
+Il Dock non aggiorna AMCL: prima di un altro goal Nav2 la posa restituita dal Dock va pubblicata su `/initialpose`, come fa l'orchestrator. Se si riavvia Gazebo vanno riavviati anche gli altri launch, perché il tempo simulato riparte da zero e i nodi perdono le trasformate.
+
+## Risultati
+
+Misure in simulazione su CPU. I tempi sono in secondi simulati, gli errori sono calcolati rispetto alla posa vera letta da Gazebo (`ign model`). I CSV di ogni prova sono in `logs/`.
+
+### Missione completa
+
+Due run di collaudo con `full_mission.launch.py`:
+
+| Fase | Missione [s] | Prova con l'operatore [s] |
+|---|---:|---:|
+| Nav2, HOME → ingresso corsia | 26.1 | 26.6 |
+| docking visivo | 42.3 | 40.8 |
+| PickPlace, pianale → banco | 28.0 | 28.0 |
+| attesa dell'operatore | | 7.1 |
+| visione | 1.2 | 1.1 |
+| PickPlace, banco → pianale | 28.0 | 28.0 |
+| Nav2, punto di carico → HOME | 35.4 | 33.6 |
+| **totale** | **160.9** | **165.2** |
+
+Nella prova con l'operatore la lamiera è stata spostata in (3.85, 0.684) e ruotata di −17° dopo il rilascio sul banco. La camera l'ha misurata con un errore di +0.9 / +0.9 mm e −0.001°, il braccio l'ha ripresa da lì e il fra2mo l'ha riportata a HOME, sul pianale a circa 2 mm dal centro e di nuovo allineata al robot.
+
+### Precisione
+
+| Misura | Risultato |
+|---|---|
+| Docking, 7 prove con partenze fino a 0.65 m e 18° fuori asse | 7/7 riuscite, errore finale ≤ 4.6 mm e ≤ 0.43° |
+| Errore di AMCL all'ingresso corsia | 0.35–0.74 m con i parametri del corso, 0.03–0.07 m con quelli nuovi |
+| Visione, 7 misure (5 da terminale, 2 in missione) | ≤ 1.4 mm in x e y, ≤ 0.3° in yaw |
+| Flangia a fine tratto LIN | ≤ 0.04 mm dalla posa richiesta |
+| Lamiera sul pianale a fine missione | circa 2 mm dal centro del pianale |
+| fra2mo a HOME a fine missione | 5–9 cm (tolleranza del goal Nav2: 10 cm) |
+
+### Visione
+
+Misure da terminale con la lamiera spostata sul banco:
+
+| Posa vera (x, y), yaw | Errore x | Errore y | Errore yaw |
+|---|---:|---:|---:|
+| (4.000, 0.700), 0° | +0.88 mm | +0.77 mm | +0.006° |
+| (3.850, 0.684), −17.2° | +0.92 mm | +0.91 mm | −0.001° |
+| (3.900, 0.693), +14.3° | +0.91 mm | +0.91 mm | −0.001° |
+| (3.800, 0.671), 0° | +1.42 mm | +0.76 mm | 0.000° |
+| (4.200, 0.850), +68.8° | +0.89 mm | +0.92 mm | −0.005° |
+
+L'errore in z è al massimo 0.05 mm e ogni misura richiede circa 0.3 s (5 coppie di immagini a 15 Hz). Con la lamiera fuori dal campo della camera l'action termina con `lamiera non trovata`.
+
+Lo scarto quasi costante di +0.9 mm vale mezzo pixel (1.82 mm/px sulla lamiera). Gazebo pubblica il centro ottico a cx = W/2 = 320, mentre con i centri dei pixel sulle coordinate intere, come in OpenCV, cadrebbe a 319.5. Si correggerebbe aggiungendo 0.5 alle coordinate del pixel; per la presa non serve.
+
+### Controllore PD
+
+Guadagni (giunti a1…a7):
+
+    Kp = [1600, 2000, 240, 1100, 95, 54, 26]
+    Kd = [83, 100, 17, 36, 3.4, 2.2, 0.9]
+
+Sono stati tarati con gradini di 0.1 rad su un giunto alla volta, imponendo margine di fase ≥ 45° con il ritardo dell'anello (un ciclo, 3 ms equivalenti) e ρ = T·λmax(M(q)⁻¹Kd) ≤ 0.6 per stare lontani dall'instabilità del controllo a tempo discreto. Tutti i 14 gradini rispettano le specifiche: sovraelongazione massima 3.5 %, assestamento entro 0.28 s, coppie entro il 72 % dei limiti dell'URDF.
+
+Lo stesso pick & place eseguito in posizione e in coppia passa per configurazioni identiche (13/13 moti); l'errore a fine LIN sale da 0.000 a 0.002–0.006 mm. In missione, con i PTP al 40 % della velocità massima, l'errore di inseguimento più grande è 0.027 rad sul giunto a1.
+
+## Limiti e note
+
+- La lamiera si riprende solo nella zona descritta in [Architettura](#architettura).
+- Non ci sono nuovi tentativi: se una fase fallisce (per esempio il Dock con `tag mai visto`) la missione si ferma e nel CSV compare `STOP`.
+- Con il braccio quasi disteso (a2 ≈ −0.17 rad) ρ arriva a 1.98 e il PD oscilla. Tutte le pose della missione sono a braccio piegato, con ρ ≤ 0.6.
+- nessuna GPU nel container.
+
+## Storia dello sviluppo
+
+Ogni step ha un branch che parte dal precedente, senza merge. la versione completa è su `step5-mission`.
+
+| Branch | Contenuto |
+|---|---|
+| `new_main` | mondo, robot, lamiera e DetachableJoint (Step 2–3b) |
+| `step4-moveit` | MoveIt 2 e Pilz, controllore PD in coppia, IK ripetibile |
+| `step4b-nav2` | mappa, AMCL e Nav2, docking visivo |
+| `step5-mission` | action `Dock`, `PickPlace` e `LocateWorkpiece`, orchestrator, visione markerless, missione con un solo launch |
