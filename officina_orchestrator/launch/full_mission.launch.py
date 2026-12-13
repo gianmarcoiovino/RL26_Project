@@ -59,6 +59,12 @@ def _setup(context):
     bench_pose = [float(spawn['bench_pose'][0]), float(spawn['bench_pose'][1]),
                   float(spawn.get('yaw_offset', 0.0))]
 
+    # 5b: base dell'iiwa per la zona di ripresa dell'orchestrator (unica fonte: iiwa_cell.yaml)
+    with open(os.path.join(get_package_share_directory('officina_description'),
+                           'config', 'iiwa_cell.yaml')) as f:
+        cell = yaml.safe_load(f)['iiwa_cell']
+    iiwa_base_xy = [float(cell['x']), float(cell['y'])]
+
     effort = {'command_interface': 'effort'}   # fisso: criterio Arm Controller della rubrica
 
     # T1. workpiece_config arriva a props.launch.py (configurazioni condivise tra launch inclusi).
@@ -81,16 +87,19 @@ def _setup(context):
                                  'config', 'cell_scene.yaml'),
                     {'use_sim_time': True}])
     docking = _include('officina_navigation', 'docking.launch.py')                        # T5
+    vision = _include('officina_vision', 'vision.launch.py',
+                      {'workpiece_config': workpiece_config})                            # 5b
     pick_place = _include('officina_manipulation', 'pick_place_server.launch.py',
                           {**effort, 'workpiece_config': workpiece_config})               # T6
     orchestrator = Node(                                                                  # T7
         package='officina_orchestrator', executable='orchestrator.py', name='orchestrator',
-        output='screen', parameters=[mission_config, {'bench_pose': bench_pose}])
+        output='screen', parameters=[mission_config, {'bench_pose': bench_pose,
+                                                      'iiwa_base_xy': iiwa_base_xy}])    # 5b
 
     def after_scene(event, _context):
         if event.returncode != 0:                 # Ctrl+C prima di "scena pronta": non avviare nulla
             return None
-        return [navigation, moveit, cell_scene, docking, orchestrator,
+        return [navigation, moveit, cell_scene, docking, vision, orchestrator,          # 5b: vision
                 RegisterEventHandler(OnProcessExit(target_action=cell_scene,
                                                    on_exit=[pick_place]))]
 

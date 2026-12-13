@@ -6,7 +6,14 @@ orchestrator:
     home_pose: [-5.0, -2.5, 0.0]        # HOME del fra2mo: goal Nav2 finale (diretto dal DOCK)
     # bench_pose (zona A del banco) NON va qui: la passa full_mission.launch.py da workpiece.yaml
     # (5.3; uno yaml per nome di nodo vincerebbe sul launch)
-    wait_s: 5.0                         # [s simulati] attesa tra i due PickPlace: segnaposto della visione (5b)
+    # [s simulati] attesa tra i due PickPlace: segnaposto della visione (5b)
+    # wait_s: 5.0                       # 5b: sostituito dalla visione (/locate_workpiece)
+    wait_operator: false                # 5b: true = dopo il rilascio sul banco aspetta /officina/operator_done
+    # 5b: zona di ripresa sul banco (centro della lamiera), verificata offline: ikNear con l'ik_reference
+    # del banco, rho <= 0.6, fondo della lamiera sopra lo spigolo del banco nel PTP verso home
+    regrasp_r: [0.66, 0.71]             # [m] distanza dalla base dell'iiwa (iiwa_base_xy dal launch)
+    regrasp_x: [3.75, 4.01]             # [m] verso +x il PTP con la lamiera urta lo spigolo del banco
+    regrasp_yaw: [-0.45, 0.25]          # [rad] oltre, a7 esce dalla tolleranza di ikNear o il margine cala
     initialpose_cov_xy: 0.0025          # covarianza di /initialpose in x e y [m^2] (5 cm), come nel 5.0
     initialpose_cov_yaw: 0.0007         # [rad^2] (1.5 deg)
     csv_path: ~/ros2_ws/src/officina_project/logs/step5_mission.csv

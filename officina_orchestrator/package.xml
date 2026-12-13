@@ -15,6 +15,9 @@
   <exec_depend>nav2_msgs</exec_depend>            <!-- NavigateToPose -->
   <exec_depend>officina_interfaces</exec_depend>  <!-- Dock, PickPlace -->
   <exec_depend>lifecycle_msgs</exec_depend>       <!-- 5.3: stato di bt_navigator -->
+  <exec_depend>std_msgs</exec_depend>             <!-- 5b: /officina/operator_done -->
+  <exec_depend>officina_vision</exec_depend>      <!-- 5b: incluso dal launch (/locate_workpiece) -->
+  <exec_depend>officina_description</exec_depend> <!-- 5b: config/iiwa_cell.yaml letto dal launch -->
   <exec_depend>launch</exec_depend>               <!-- 5.3: full_mission.launch.py -->
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ros2topic</exec_depend>            <!-- 5.3: attesa di /officina/sim_ready -->

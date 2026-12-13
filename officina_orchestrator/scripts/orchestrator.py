@@ -34,11 +34,12 @@ from geometry_msgs.msg import PoseWithCovarianceStamped
 from lifecycle_msgs.msg import State                     # 5.3
 from lifecycle_msgs.srv import GetState                  # 5.3
 from nav2_msgs.action import NavigateToPose
-from officina_interfaces.action import Dock, PickPlace
+from officina_interfaces.action import Dock, LocateWorkpiece, PickPlace   # 5b: LocateWorkpiece
 from rclpy.action import ActionClient
 from rclpy.exceptions import ParameterUninitializedException   # 5.3
 from rclpy.node import Node
 from rclpy.parameter import Parameter                    # 5.3
+from std_msgs.msg import Empty                           # 5b: /officina/operator_done
 
 
 STATUS = {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: 'ABORTED',
@@ -48,7 +49,10 @@ STATUS = {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: '
 class Orchestrator(Node):
     PARAMS = dict(
         entry_pose=[2.9, -0.6, 0.0], home_pose=[-5.0, -2.5, 0.0],   # 5.3: bench_pose dal launch
-        wait_s=5.0, initialpose_cov_xy=0.0025, initialpose_cov_yaw=0.0007,
+        # wait_s=5.0,                                            # 5b: sostituito dalla visione
+        wait_operator=False,                                     # 5b: attesa dell'operatore
+        regrasp_r=[0.66, 0.71], regrasp_x=[3.75, 4.01], regrasp_yaw=[-0.45, 0.25],   # 5b: zona di ripresa
+        initialpose_cov_xy=0.0025, initialpose_cov_yaw=0.0007,
         csv_path='~/ros2_ws/src/officina_project/logs/step5_mission.csv')
 
     def __init__(self):
@@ -63,9 +67,19 @@ class Orchestrator(Node):
         except ParameterUninitializedException:
             raise RuntimeError('parametro bench_pose mancante: lanciare full_mission.launch.py '
                                'oppure aggiungere -p bench_pose:="[4.0, 0.7, 0.0]"')
+        # 5b: base dell'iiwa (iiwa_cell.yaml) per la zona di ripresa, dal launch come bench_pose
+        self.declare_parameter('iiwa_base_xy', Parameter.Type.DOUBLE_ARRAY)
+        try:
+            self.p['iiwa_base_xy'] = self.get_parameter('iiwa_base_xy').value
+        except ParameterUninitializedException:
+            raise RuntimeError('parametro iiwa_base_xy mancante: lanciare full_mission.launch.py '
+                               'oppure aggiungere -p iiwa_base_xy:="[4.0, 0.0]"')
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.dock = ActionClient(self, Dock, 'dock')
         self.pick = ActionClient(self, PickPlace, 'pick_place')
+        self.vision = ActionClient(self, LocateWorkpiece, 'locate_workpiece')          # 5b
+        self.operator_done = False                                                     # 5b
+        self.create_subscription(Empty, '/officina/operator_done', self.on_operator, 10)
         # Creato subito: quando servirà, AMCL l'avrà già scoperto.
         self.init_pub = self.create_publisher(PoseWithCovarianceStamped, 'initialpose', 10)
         self.run_id = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -114,7 +128,7 @@ class Orchestrator(Node):
         return None
 
     def wait_sim(self, seconds):
-        """Attesa in tempo simulato, facendo girare il nodo (aggiorna /clock)."""
+        """da 5b non si usa piu-> Attesa in tempo simulato, facendo girare il nodo (aggiorna /clock)."""
         t_end = self.now_s() + seconds
         while rclpy.ok() and self.now_s() < t_end:
             rclpy.spin_once(self, timeout_sec=0.1)
@@ -134,6 +148,27 @@ class Orchestrator(Node):
             self.get_logger().info(f'attendo che {node_name} sia active...', once=True)
             time.sleep(1.0)                            # intervallo di controllo dello stato
 
+    def on_operator(self, _msg):
+        self.operator_done = True
+
+    def wait_operator(self):
+        """5b: aspetta che l'operatore abbia spostato la lamiera (evento, non tempo). Un messaggio
+        arrivato prima di questo punto (lamiera ancora agganciata) viene ignorato."""
+        t0 = self.now_s()
+        self.operator_done = False
+        self.get_logger().warn('[operatore] in attesa: sposta la lamiera sul banco con '
+                               '"operatore x y yaw" (pubblica /officina/operator_done)')
+        while rclpy.ok() and not self.operator_done:
+            rclpy.spin_once(self, timeout_sec=0.1)
+        self.log_row('operatore', 'SUCCEEDED', t0, self.now_s() - t0)
+
+    def in_zone(self, x, y, yaw):
+        """5b: posa di ripresa ammessa? Distanza dalla base, x e yaw nei limiti verificati offline
+        (ikNear con l'ik_reference del banco, rho <= 0.6, PTP con la lamiera sopra lo spigolo del banco)."""
+        p = self.p
+        r = math.hypot(x - p['iiwa_base_xy'][0], y - p['iiwa_base_xy'][1])
+        return (p['regrasp_r'][0] <= r <= p['regrasp_r'][1] and p['regrasp_x'][0] <= x <= p['regrasp_x'][1]
+                and p['regrasp_yaw'][0] <= yaw <= p['regrasp_yaw'][1])
     # ---------------------------------------------------------------- goal
     @staticmethod
     def nav_goal(x, y, yaw):
@@ -172,7 +207,8 @@ class Orchestrator(Node):
     # ---------------------------------------------------------------- missione
     def mission(self):
         p = self.p
-        for name, c in (('/navigate_to_pose', self.nav), ('/dock', self.dock), ('/pick_place', self.pick)):
+        for name, c in (('/navigate_to_pose', self.nav), ('/dock', self.dock), ('/pick_place', self.pick),
+                        ('/locate_workpiece', self.vision)):                          # 5b
             self.get_logger().info(f'attendo il server {name}...')
             c.wait_for_server()
         self.wait_active('bt_navigator')               # 5.3: tutto lanciato insieme
@@ -202,12 +238,26 @@ class Orchestrator(Node):
             return self.stop(t_start)
         self.get_logger().info(f'PickPlace: LIN max {r.max_lin_err_mm:.3f} mm')
 
-        t0 = self.now_s()
-        self.get_logger().info(f'[attesa] {p["wait_s"]:.1f} s simulati (segnaposto della visione)')
-        self.wait_sim(p['wait_s'])
-        self.log_row('attesa', 'SUCCEEDED', t0, self.now_s() - t0)
+        # 5b: al posto dell'attesa wait_s, la visione (e, per la prova, lo spostamento dell'operatore)
+        if p['wait_operator']:
+            self.wait_operator()
+        goal = LocateWorkpiece.Goal()
+        goal.label = f'mission_{self.run_id}'
+        r = self.run('visione', self.vision, goal)
+        if r is None:
+            return self.stop(t_start)
+        W = (r.x, r.y, r.yaw)
+        self.get_logger().info(f'visione: lamiera in ({r.x:.4f}, {r.y:.4f}), yaw {math.degrees(r.yaw):.2f} deg')
+        if not self.in_zone(*W):
+            self.log_row('zona_ripresa', 'FUORI', self.now_s(), 0.0)
+            self.get_logger().error('[zona_ripresa] lamiera fuori dalla zona di ripresa '
+                                    f'(x {p["regrasp_x"]}, distanza dalla base {p["regrasp_r"]} m, '
+                                    f'yaw {p["regrasp_yaw"]} rad): ripresa non eseguita')
+            return self.stop(t_start)
 
-        r = self.run('pick_bench_fra2mo', self.pick, self.pick_goal('bench', p['bench_pose'], 'fra2mo', R))
+        r = self.run('pick_bench_fra2mo', self.pick, self.pick_goal('bench', W, 'fra2mo', R))
+
+        # prima era->  r = self.run('pick_bench_fra2mo', self.pick, self.pick_goal('bench', p['bench_pose'], 'fra2mo', R))
         if r is None:
             return self.stop(t_start)
         self.get_logger().info(f'PickPlace: LIN max {r.max_lin_err_mm:.3f} mm')
