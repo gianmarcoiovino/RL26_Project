@@ -2,6 +2,8 @@
 
 Progetto finale del corso Robotics Lab 2026 (Prof. M. Selvaggio).
 
+**Video della missione completa:** [Google Drive](https://drive.google.com/file/d/1YvBPOJj2os5Q6l1lEoA3gE8LikumVcRX/view?usp=sharing)
+
 Un robot mobile fra2mo porta una lamiera dalla sua postazione alla cella di lavoro di un KUKA LBR iiwa 14. Nav2 lo guida fino all'ingresso della corsia, poi un docking visivo su un tag ArUco lo ferma sul punto di carico. Il braccio, controllato in coppia, prende la lamiera dal pianale e la appoggia sul banco. Una camera RGB-D fissa ne misura la posa senza marker; il braccio la riprende in quella posa e la rimette sul fra2mo, che torna alla postazione di partenza. Un orchestratore coordina il tutto con action ROS 2: ogni fase parte solo quando la precedente è finita.
 Nella [prova con l'operatore](#prova-con-loperatore), tra le fasi 3 e 4 la missione aspetta che qualcuno sposti la lamiera sul banco: la camera la ritrova dove è stata lasciata.
 
