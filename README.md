@@ -1,86 +1,86 @@
-# Officina robotica
+# Robotic workshop
 
-Progetto finale del corso Robotics Lab 2026 (Prof. M. Selvaggio).
+Final project for the Robotics Lab 2026 course (Prof. M. Selvaggio).
 
-**Video della missione completa:** [Google Drive](https://drive.google.com/file/d/1YvBPOJj2os5Q6l1lEoA3gE8LikumVcRX/view?usp=sharing)
+**Video of the complete mission:** [Google Drive](https://drive.google.com/file/d/1YvBPOJj2os5Q6l1lEoA3gE8LikumVcRX/view?usp=sharing)
 
-Un robot mobile fra2mo porta una lamiera dalla sua postazione alla cella di lavoro di un KUKA LBR iiwa 14. Nav2 lo guida fino all'ingresso della corsia, poi un docking visivo su un tag ArUco lo ferma sul punto di carico. Il braccio, controllato in coppia, prende la lamiera dal pianale e la appoggia sul banco. Una camera RGB-D fissa ne misura la posa senza marker; il braccio la riprende in quella posa e la rimette sul fra2mo, che torna alla postazione di partenza. Un orchestratore coordina il tutto con action ROS 2: ogni fase parte solo quando la precedente è finita.
-Nella [prova con l'operatore](#prova-con-loperatore), tra le fasi 3 e 4 la missione aspetta che qualcuno sposti la lamiera sul banco: la camera la ritrova dove è stata lasciata.
+A fra2mo mobile robot carries a metal sheet from its station to the work cell of a KUKA iiwa. Nav2 guides fra2mo to the entrance of the aisle, then visual docking on an ArUco tag stops it at the loading point. The arm, under torque control, takes the sheet from the deck and lays it on the workbench. A fixed RGB-D camera measures its pose without markers; the arm picks it up again in that pose and puts it back on the fra2mo, which returns to its starting station. An orchestrator coordinates everything with ROS 2 actions: each phase starts only when the previous one has finished.
+In the [operator test](#operator-test), between phases 3 and 4 the mission waits for someone to move the sheet on the workbench: the camera finds it wherever it was left.
 
 
-![Pianta dell'officina](officina_navigation/maps/officina_topview.png)
+![Workshop floor plan](officina_navigation/maps/officina_topview.png)
 
-*Pianta dell'officina nel frame `world` (12 × 8 m)*
+*Workshop floor plan in the `world` frame (12 × 8 m)*
 
-## La missione
+## The mission
 
-| # | Fase | Chi | Action |
+| # | Phase | Who | Action |
 |---|---|---|---|
-| 1 | HOME (−5.0, −2.5) → ingresso corsia (2.9, −0.6) | fra2mo | `NavigateToPose` |
-| 2 | docking sul tag fino al punto di carico (3.95, −0.6) | fra2mo | `Dock` |
-| 3 | lamiera dal pianale alla zona A del banco (4.00, 0.70) | iiwa | `PickPlace` |
-| 4 | posa della lamiera sul banco | camera fissa | `LocateWorkpiece` |
-| 5 | lamiera dal banco, nella posa misurata, al pianale | iiwa | `PickPlace` |
-| 6 | punto di carico → HOME | fra2mo | `NavigateToPose` |
+| 1 | HOME (−5.0, −2.5) → aisle entrance (2.9, −0.6) | fra2mo | `NavigateToPose` |
+| 2 | docking on the tag up to the loading point (3.95, −0.6) | fra2mo | `Dock` |
+| 3 | sheet from the deck to zone A of the workbench (4.00, 0.70) | iiwa | `PickPlace` |
+| 4 | pose of the sheet on the workbench | fixed camera | `LocateWorkpiece` |
+| 5 | sheet from the workbench, in the measured pose, to the deck | iiwa | `PickPlace` |
+| 6 | loading point → HOME | fra2mo | `NavigateToPose` |
 
 
 
-**Braccio.** Il controllo in coppia è un nodo mio, `pd_gravity_controller` con la legge che ho studiato al corso di FoR di Siciliano.
+**Arm.** The torque control is my own node, `pd_gravity_controller`, with the control law I studied in Siciliano's FoR course.
 
     τ = Kp (q_d − q) − Kd q̇ + g(q_d)
 
-dove g(q) viene da KDL sull'URDF e tiene conto della lamiera solo quando è agganciata.
+where g(q) comes from KDL on the URDF and accounts for the sheet only when it is attached.
 
-La presa è un DetachableJoint di Gazebo tra `link_7` e la lamiera; un secondo giunto, il "morsetto", la tiene sul pianale durante la navigazione.
+The grasp is a Gazebo DetachableJoint between `link_7` and the sheet; a second joint, the "clamp", holds it on the deck during navigation.
 
-**Robot mobile.** La mappa è stata costruita una volta con slam_toolbox ed esplorazione autonoma (explore_lite), poi spostata nel frame `world`. Rispetto alla configurazione del corso cambiano `robot_radius` (0.21 m, il pianale sporge dal corpo), `inflation_radius` (0.5 m) e AMCL: `z_hit` 0.9, `sigma_hit` 0.2, 120 raggi. Serve perché con i parametri del corso AMCL arrivava all'ingresso della corsia con errori fino a 0.74 m e il tag poteva finire fuori dal campo della camera.
+**Mobile robot.** The map was built once with slam_toolbox and autonomous exploration (explore_lite), then moved into the `world` frame. Compared with the course configuration, `robot_radius` (0.21 m, the deck sticks out beyond the body), `inflation_radius` (0.5 m) and AMCL were changed: `z_hit` 0.9, `sigma_hit` 0.2, 120 beams. This is needed because with the course parameters AMCL reached the aisle entrance with errors of up to 0.74 m and the tag could end up outside the camera's field of view.
 
-Il docking è un controllo visivo basato sulla posa (PBVS). `aruco_ros` stima la posa del tag id 10 (dizionario ArUco, lato 13.5 cm) nel frame `base_footprint`; segue l'asse del tag e alla fine corregge l'orientamento sulla media di 15 misure. Se l'errore laterale resta sopra 10 mm arretra e riprova, al massimo due volte.
+Docking is a pose-based visual servoing (PBVS) controller. `aruco_ros` estimates the pose of tag id 10 (ArUco dictionary, 13.5 cm side) in the `base_footprint` frame; the robot follows the tag's axis and at the end corrects its orientation using the average of 15 measurements. If the lateral error stays above 10 mm, it backs up and tries again, at most twice.
 
-**Visione.** La lamiera non ha marker. Una camera RGB-D fissa, 1.84 m sopra il pavimento e rivolta verso il banco, ne misura la posa dopo il primo trasferimento. Per ogni goal `workpiece_locator` prende 5 coppie RGB e profondità e fa l media con lo stesso timestamp e su ciascuna:
+**Vision.** The sheet has no markers. A fixed RGB-D camera, 1.84 m above the floor and facing the workbench, measures its pose after the first transfer. For each goal, `workpiece_locator` takes 5 RGB and depth pairs with the same timestamp, averages them, and on each one:
 
-1. isola i pixel bianchi (min(R, G, B) > 230: la lamiera è a 254, il banco intorno a 200, il tappetino che ho messo verde è tra 100 e 165) e li ripulisce con apertura e chiusura morfologica per definire meglio i contorni;
-2. tiene il contorno esterno con area e rapporto dei lati compatibili con una lamiera 0.30 × 0.20 m vista da quella distanza, e ne ricava centro e lato lungo con `minAreaRect`;
-3. con le opportune formule de-proietta centro e lato lungo con la matrice intrinseca K letta da `camera_info` e porta i punti nel frame `world` con tf2.
+1. isolates the white pixels (min(R, G, B) > 230: the sheet is at 254, the workbench around 200, the mat, which I made green, between 100 and 165) and cleans them up with morphological opening and closing to better define the contours;
+2. keeps the outer contour whose area and side ratio are compatible with a 0.30 × 0.20 m sheet seen from that distance, and derives its centre and long side with `minAreaRect`;
+3. with the appropriate formulas, back-projects the centre and long side using the intrinsic matrix K read from `camera_info` and brings the points into the `world` frame with tf2.
 
-Per avere più contrasto ho scelto il tappetino scuro del banco. Dettagli e prove in [docs/visione_5b.md](docs/visione_5b.md).
+To get more contrast I chose a dark mat for the workbench. Details and tests in [docs/visione_5b.md](docs/visione_5b.md).
 
-A seguito di prove, prima della seconda presa l'orchestrator controlla che la posa misurata stia nella zona in cui il braccio può riprendere la lamiera: più vicino alla base la IK esce dalla tolleranza attorno al seme, più lontano ρ supera 0.6 (vedi [Controllore PD](#controllore-pd)), con yaw maggiori è il giunto a7 a uscirne, e verso +x il fondo della lamiera passerebbe sotto lo spigolo del banco durante il PTP verso HOME. Fuori dalla zona la missione si ferma con il braccio in HOME.
+Following tests, before the second grasp the orchestrator checks that the measured pose lies within the zone where the arm can pick the sheet up again: closer to the base the IK falls outside the tolerance around the seed, farther away ρ exceeds 0.6 (see [PD controller](#pd-controller)), with larger yaw angles it is joint a7 that goes out of range, and towards +x the bottom of the sheet would pass under the edge of the workbench during the PTP move to HOME. Outside the zone the mission stops with the arm at HOME.
 
-**Coordinamento.** `orchestrator` è client delle quattro action e manda ogni goal all'esito del precedente: nella missione non ci sono attese a tempo.
+**Coordination.** `orchestrator` is a client of the four actions and sends each goal upon the result of the previous one: there are no timed waits in the mission.
 
-## Struttura del repository
+## Repository structure
 
 ```
 officina_project/
-├── project_docker/          Dockerfile e script per immagine e container
-├── officina_gazebo/         mondo officina.sdf, modelli, launch di mondo e spawn dei robot
-├── officina_description/    xacro di iiwa (con piedistallo) e fra2mo (pianale, camera), controller
-├── officina_sim/            lamiera, DetachableJoint, scena completa, planning scene della cella
-├── officina_control/        controllore PD con compensazione di gravità, verifica dei guadagni
-├── officina_moveit_config/  SRDF, controller per MoveIt (JTC o PD), launch di move_group
-├── officina_manipulation/   libreria di moto (PTP, LIN, IK), server PickPlace
+├── project_docker/          Dockerfile and scripts for image and container
+├── officina_gazebo/         officina.sdf world, models, world and robot spawn launch files
+├── officina_description/    xacro of iiwa (with pedestal) and fra2mo (deck, camera), controllers
+├── officina_sim/            sheet, DetachableJoint, complete scene, cell planning scene
+├── officina_control/        PD controller with gravity compensation, gain verification
+├── officina_moveit_config/  SRDF, controllers for MoveIt (JTC or PD), move_group launch
+├── officina_manipulation/   motion library (PTP, LIN, IK), PickPlace server
 ├── officina_interfaces/     Dock.action, PickPlace.action, LocateWorkpiece.action
-├── officina_navigation/     mappe, Nav2 e AMCL, esplorazione, docking visivo
-├── officina_vision/         visione markerless della lamiera (workpiece_locator)
+├── officina_navigation/     maps, Nav2 and AMCL, exploration, visual docking
+├── officina_vision/         markerless vision of the sheet (workpiece_locator)
 ├── officina_orchestrator/   orchestrator, mission.yaml, full_mission.launch.py
-├── scripts/                 grafici offline
-└── docs/                    comandi utili durante la missione, visione
+├── scripts/                 offline plots
+└── docs/                    useful commands during the mission, vision
 ```
 
-## Installazione
+## Installation
 
-### Sorgenti
+### Sources
 
-Il container monta come `~/ros2_ws/src` la cartella che contiene il repository. Nella stessa cartella vanno le tre dipendenze esterne, che non fanno parte del mio repo:
+The container mounts the folder that contains the repository as `~/ros2_ws/src`. The three external dependencies, which are not part of my repo, go in the same folder:
 
-| Cartella | Origine | A cosa serve |
+| Folder | Origin | Purpose |
 |---|---|---|
-| `ros2_iiwa` | repository del corso | modello e configurazioni MoveIt dell'iiwa |
-| `ros2_fra2mo` | repository del corso (provato al commit `af2bf7b`) | modello del fra2mo, `slam.yaml` |
-| `m-explore-ros2` | explore_lite, copia del Classwork 3 con `map_merge` escluso | solo per rifare la mappa |
+| `ros2_iiwa` | course repository | iiwa model and MoveIt configurations |
+| `ros2_fra2mo` | course repository (tested at commit `af2bf7b`) | fra2mo model, `slam.yaml` |
+| `m-explore-ros2` | explore_lite, copy from Classwork 3 with `map_merge` excluded | only to rebuild the map |
 
-I repository del corso non sono stati modificati: dove serviva un file diverso, il progetto ne ha una copia propria.
+The course repositories were not modified: where a different file was needed, the project has its own copy.
 
 ```bash
 mkdir -p ~/RL26project && cd ~/RL26project
@@ -91,16 +91,16 @@ git clone --depth 1 https://github.com/gianmarcoiovino/ClassWork3.git /tmp/Class
 cp -r /tmp/ClassWork3/m-explore-ros2 .
 ```
 
-Il repo va clonato con il nome `officina_project`. Il Classwork 3 va clonato fuori dalla cartella: contiene un'altra copia di `ros2_fra2mo` e colcon si fermerebbe per i pacchetti duplicati.
+The repo must be cloned with the name `officina_project`. Classwork 3 must be cloned outside the folder: it contains another copy of `ros2_fra2mo` and colcon would stop because of the duplicate packages.
 
-### Immagine Docker
+### Docker image
 
 ```bash
 cd ~/RL26project/officina_project/project_docker
 ./docker_build_image.sh project-img
 ```
 
-L'immagine parte da `osrf/ros:humble-desktop` e aggiunge Gazebo Fortress con `ros_gz`, slam_toolbox, Nav2, aruco_ros, ros2_control con `ign_ros2_control` e MoveIt 2.
+The image starts from `osrf/ros:humble-desktop` and adds Gazebo Fortress with `ros_gz`, slam_toolbox, Nav2, aruco_ros, ros2_control with `ign_ros2_control` and MoveIt 2.
 
 ### Container
 
@@ -108,11 +108,11 @@ L'immagine parte da `osrf/ros:humble-desktop` e aggiunge Gazebo Fortress con `ro
 ./docker_run_container.sh
 ```
 
-Senza argomenti usa l'immagine `project-img`. Per un altro terminale basta rilanciare lo stesso script (a container acceso apre una nuova shell) o usare `docker_connect.sh`.
+Without arguments it uses the `project-img` image. For another terminal, just run the same script again (with the container running it opens a new shell) or use `docker_connect.sh`.
 
 ### Build
 
-Nel container:
+Inside the container:
 
 ```bash
 cd ~/ros2_ws
@@ -121,17 +121,17 @@ source install/setup.bash
 ```
 
 
-## Avvio della missione
+## Running the mission
 
 ```bash
 ros2 launch officina_orchestrator full_mission.launch.py
 ```
 
-Il launch include quelli dei singoli pacchetti e li avvia a eventi, senza ritardi fissi:
+The launch file includes those of the individual packages and starts them on events, without fixed delays:
 
-L'orchestrator aspetta i quattro server e `bt_navigator` attivo, poi parte. A fine missione scrive `=== missione COMPLETATA in ... s simulati` e termina; Ctrl+C chiude tutto. Ho deciso di spegnere per default alcuni tool che comunque si posso richiamare tramite terminale: RViz è spento per non rallentare la simulazione: su CPU (RTF 0.25–0.3) la missione dura circa 10 minuti.
+The orchestrator waits for the four servers and for `bt_navigator` to be active, then starts. At the end of the mission it prints `=== missione COMPLETATA in ... s simulati` and terminates; Ctrl+C closes everything. I decided to turn off by default some tools, which can still be started from the terminal: RViz is off so as not to slow down the simulation: on CPU (RTF 0.25–0.3) the mission takes about 10 minutes.
 
-Per una seconda missione senza riavviare, con il fra2mo di nuovo a HOME:
+For a second mission without restarting, with the fra2mo back at HOME:
 
 ```bash
 ros2 run officina_orchestrator orchestrator.py --ros-args --params-file \
@@ -139,9 +139,9 @@ ros2 run officina_orchestrator orchestrator.py --ros-args --params-file \
   -p bench_pose:="[4.0, 0.7, 0.0]" -p iiwa_base_xy:="[4.0, 0.0]"
 ```
 
-### Prova con l'operatore
+### Operator test
 
-Mostra che la visione non dipende da dove il braccio ha lasciato la lamiera. Con `wait_operator: true` l'orchestrator, dopo il rilascio sul banco, aspetta il messaggio `/officina/operator_done` prima di chiamare la camera. Non sa dove è stata messa la lamiera: lo scopre dalla misura.
+Shows that the vision does not depend on where the arm left the sheet. With `wait_operator: true` the orchestrator, after releasing the sheet on the workbench, waits for the `/officina/operator_done` message before calling the camera. It does not know where the sheet was placed: it finds out from the measurement.
 
 ```bash
 sed 's/wait_operator: false/wait_operator: true/' \
@@ -149,7 +149,7 @@ sed 's/wait_operator: false/wait_operator: true/' \
 ros2 launch officina_orchestrator full_mission.launch.py mission_config:=/tmp/mission_operatore.yaml
 ```
 
-In un altro terminale, dopo la riga `[operatore] in attesa`, si sposta la lamiera sul banco (x, y, yaw) e si manda l'evento:
+In another terminal, after the line `[operatore] in attesa`, move the sheet on the workbench (x, y, yaw) and send the event:
 
 ```bash
 operatore() { read qz qw < <(awk -v a=$3 'BEGIN{printf "%.6f %.6f\n", sin(a/2), cos(a/2)}')
@@ -159,93 +159,93 @@ operatore() { read qz qw < <(awk -v a=$3 'BEGIN{printf "%.6f %.6f\n", sin(a/2), 
 operatore 3.85 0.684 -0.30
 ```
 
-La posa scelta deve stare nella zona di ripresa descritta in [Architettura](#architettura); fuori dalla zona la missione si ferma prima della seconda presa.
+The chosen pose must lie within the pick-up zone described in [Architecture](#architecture); outside the zone the mission stops before the second grasp.
 
-### Seguire la missione
+### Following the mission
 
-Da un altro terminale del container:
+From another terminal in the container:
 
 ```bash
-# camera del fra2mo con il tag rilevato
+# fra2mo camera with the detected tag
 ros2 run rqt_image_view rqt_image_view /aruco_single/result
 
-# camera fissa con la sagoma della lamiera (si aggiorna a ogni misura)
+# fixed camera with the outline of the sheet (updated at every measurement)
 ros2 run rqt_image_view rqt_image_view /workpiece_locator/debug
 
-# RViz di Nav2: mappa, costmap, percorso (pesante su CPU)
+# Nav2 RViz: map, costmap, path (heavy on CPU)
 ros2 run rviz2 rviz2 -d $(ros2 pkg prefix officina_navigation)/share/officina_navigation/rviz/navigation.rviz --ros-args -p use_sim_time:=true
 
-# log di un nodo in diretta: orchestrator, visual_dock, workpiece_locator, pick_place_server...
+# live log of a node: orchestrator, visual_dock, workpiece_locator, pick_place_server...
 logs() { ros2 topic echo /rosout | grep --line-buffered -A1 "name: $1" | grep --line-buffered "msg:"; }
 logs orchestrator
 
-# una riga per fase, quando la fase finisce
+# one line per phase, when the phase ends
 tail -f ~/ros2_ws/src/officina_project/logs/step5_mission.csv
 
-# posa stimata da AMCL e posa vera in Gazebo
+# pose estimated by AMCL and true pose in Gazebo
 timeout 5 ros2 run tf2_ros tf2_echo map base_footprint 2>/dev/null | grep -m1 -A2 Translation
 ign model -m fra2mo -p | grep -A2 XYZ
-ign model -m workpiece -p | grep -A2 XYZ      # z 0.315 sul pianale, 0.815 sul banco
+ign model -m workpiece -p | grep -A2 XYZ      # z 0.315 on the deck, 0.815 on the workbench
 
-# grafo dei nodi, a missione in corso
+# node graph, while the mission is running
 rqt_graph
 ```
 
-Altri comandi (stato delle action, CSV dei singoli server, log del controllore) in [docs/comandi_missione.md](docs/comandi_missione.md).
+More commands (action status, CSV files of the individual servers, controller log) in [docs/comandi_missione.md](docs/comandi_missione.md).
 
-## Lanci separati
+## Separate launches
 
-Ogni parte si può avviare da sola. Il braccio usa il `JointTrajectoryController` in posizione di default se non si passa `command_interface:=effort` a scena, MoveIt e server.
+Each part can be started on its own. The arm uses the position `JointTrajectoryController` by default unless `command_interface:=effort` is passed to the scene, MoveIt and server.
 
-| Launch | Cosa avvia |
+| Launch | What it starts |
 |---|---|
-| `officina_sim scene.launch.py` | Gazebo, iiwa, fra2mo, lamiera. Argomenti: `command_interface`, `workpiece_location` (`fra2mo` o `bench`), `fra2mo_x`, `fra2mo_y`, `fra2mo_yaw` |
-| `officina_moveit_config moveit.launch.py` | `move_group` con Pilz e OMPL, RViz (`start_rviz:=false` per spegnerla) |
-| `officina_manipulation pick_place_server.launch.py` | server `/pick_place` |
-| `officina_vision vision.launch.py` | server `/locate_workpiece` (camera fissa) |
-| `officina_navigation navigation.launch.py` | map_server, AMCL, Nav2, TF statico `world → map` |
-| `officina_navigation docking.launch.py` | `aruco_single` e server `/dock` |
-| `officina_navigation explore.launch.py` | slam_toolbox, Nav2 ed explore_lite per rifare la mappa ([istruzioni](officina_navigation/maps/README.md)) |
-| `officina_manipulation pick_place_test.launch.py` | collaudo del pick & place senza action |
+| `officina_sim scene.launch.py` | Gazebo, iiwa, fra2mo, sheet. Arguments: `command_interface`, `workpiece_location` (`fra2mo` or `bench`), `fra2mo_x`, `fra2mo_y`, `fra2mo_yaw` |
+| `officina_moveit_config moveit.launch.py` | `move_group` with Pilz and OMPL, RViz (`start_rviz:=false` to turn it off) |
+| `officina_manipulation pick_place_server.launch.py` | `/pick_place` server |
+| `officina_vision vision.launch.py` | `/locate_workpiece` server (fixed camera) |
+| `officina_navigation navigation.launch.py` | map_server, AMCL, Nav2, static TF `world → map` |
+| `officina_navigation docking.launch.py` | `aruco_single` and `/dock` server |
+| `officina_navigation explore.launch.py` | slam_toolbox, Nav2 and explore_lite to rebuild the map ([instructions](officina_navigation/maps/README.md)) |
+| `officina_manipulation pick_place_test.launch.py` | pick & place test without actions |
 
 
-## Risultati
+## Results
 
-Misure in simulazione su CPU. I tempi sono in secondi simulati, gli errori sono calcolati rispetto alla posa vera letta da Gazebo (`ign model`).
+Measurements in simulation on CPU. Times are in simulated seconds; errors are computed against the true pose read from Gazebo (`ign model`).
 
-### Missione completa
+### Complete mission
 
-Due run di collaudo con `full_mission.launch.py`:
+Two test runs with `full_mission.launch.py`:
 
-| Fase | Missione [s] | Prova con l'operatore [s] |
+| Phase | Mission [s] | Operator test [s] |
 |---|---:|---:|
-| Nav2, HOME → ingresso corsia | 26.1 | 26.6 |
-| docking visivo | 42.3 | 40.8 |
-| PickPlace, pianale → banco | 28.0 | 28.0 |
-| attesa dell'operatore | | 7.1 |
-| visione | 1.2 | 1.1 |
-| PickPlace, banco → pianale | 28.0 | 28.0 |
-| Nav2, punto di carico → HOME | 35.4 | 33.6 |
-| **totale** | **160.9** | **165.2** |
+| Nav2, HOME → aisle entrance | 26.1 | 26.6 |
+| visual docking | 42.3 | 40.8 |
+| PickPlace, deck → workbench | 28.0 | 28.0 |
+| waiting for the operator | | 7.1 |
+| vision | 1.2 | 1.1 |
+| PickPlace, workbench → deck | 28.0 | 28.0 |
+| Nav2, loading point → HOME | 35.4 | 33.6 |
+| **total** | **160.9** | **165.2** |
 
-Nella prova con l'operatore la lamiera è stata spostata in (3.85, 0.684) e ruotata di −17° dopo il rilascio sul banco. La camera l'ha misurata con un errore di +0.9 / +0.9 mm e −0.001°, il braccio l'ha ripresa da lì e il fra2mo l'ha riportata a HOME, sul pianale a circa 2 mm dal centro e di nuovo allineata al robot.
+In the operator test the sheet was moved to (3.85, 0.684) and rotated by −17° after being released on the workbench. The camera measured it with an error of +0.9 / +0.9 mm and −0.001°, the arm picked it up from there and the fra2mo brought it back to HOME, on the deck about 2 mm from the centre and aligned with the robot again.
 
-### Precisione
+### Accuracy
 
-| Misura | Risultato |
+| Measurement | Result |
 |---|---|
-| Docking, 7 prove con partenze fino a 0.65 m e 18° fuori asse | 7/7 riuscite, errore finale ≤ 4.6 mm e ≤ 0.43° |
-| Errore di AMCL all'ingresso corsia | 0.35–0.74 m con i parametri del corso, 0.03–0.07 m con quelli nuovi |
-| Visione, 7 misure (5 da terminale, 2 in missione) | ≤ 1.4 mm in x e y, ≤ 0.3° in yaw |
-| Flangia a fine tratto LIN | ≤ 0.04 mm dalla posa richiesta |
-| Lamiera sul pianale a fine missione | circa 2 mm dal centro del pianale |
-| fra2mo a HOME a fine missione | 5–9 cm (tolleranza del goal Nav2: 10 cm) |
+| Docking, 7 trials with starts up to 0.65 m and 18° off-axis | 7/7 successful, final error ≤ 4.6 mm and ≤ 0.43° |
+| AMCL error at the aisle entrance | 0.35–0.74 m with the course parameters, 0.03–0.07 m with the new ones |
+| Vision, 7 measurements (5 from terminal, 2 in mission) | ≤ 1.4 mm in x and y, ≤ 0.3° in yaw |
+| Flange at the end of a LIN segment | ≤ 0.04 mm from the requested pose |
+| Sheet on the deck at the end of the mission | about 2 mm from the centre of the deck |
+| fra2mo at HOME at the end of the mission | 5–9 cm (Nav2 goal tolerance: 10 cm) |
 
-### Visione
+### Vision
 
-Misure da terminale con la lamiera spostata sul banco:
+Measurements from the terminal with the sheet moved on the workbench:
 
-| Posa vera (x, y), yaw | Errore x | Errore y | Errore yaw |
+| True pose (x, y), yaw | x error | y error | yaw error |
 |---|---:|---:|---:|
 | (4.000, 0.700), 0° | +0.88 mm | +0.77 mm | +0.006° |
 | (3.850, 0.684), −17.2° | +0.92 mm | +0.91 mm | −0.001° |
@@ -253,33 +253,33 @@ Misure da terminale con la lamiera spostata sul banco:
 | (3.800, 0.671), 0° | +1.42 mm | +0.76 mm | 0.000° |
 | (4.200, 0.850), +68.8° | +0.89 mm | +0.92 mm | −0.005° |
 
-L'errore in z è al massimo 0.05 mm e ogni misura richiede circa 0.3 s (5 coppie di immagini a 15 Hz). Con la lamiera fuori dal campo della camera l'action termina con `lamiera non trovata`.
+The error in z is at most 0.05 mm and each measurement takes about 0.3 s (5 image pairs at 15 Hz). With the sheet outside the camera's field of view, the action ends with `lamiera non trovata`.
 
-Lo scarto quasi costante di +0.9 mm vale mezzo pixel (1.82 mm/px sulla lamiera). Gazebo pubblica il centro ottico a cx = W/2 = 320, mentre con i centri dei pixel sulle coordinate intere, come in OpenCV, cadrebbe a 319.5. Si correggerebbe aggiungendo 0.5 alle coordinate del pixel; per la presa non serve.
+The almost constant offset of +0.9 mm is half a pixel (1.82 mm/px on the sheet). Gazebo publishes the optical centre at cx = W/2 = 320, whereas with pixel centres at integer coordinates, as in OpenCV, it would fall at 319.5. It could be corrected by adding 0.5 to the pixel coordinates; it is not needed for grasping.
 
-### Controllore PD
+### PD controller
 
-Guadagni (giunti a1…a7):
+Gains (joints a1…a7):
 
     Kp = [1600, 2000, 240, 1100, 95, 54, 26]
     Kd = [83, 100, 17, 36, 3.4, 2.2, 0.9]
 
-Sono stati tarati con gradini di 0.1 rad su un giunto alla volta, imponendo margine di fase ≥ 45° con il ritardo dell'anello (un ciclo, 3 ms equivalenti) e ρ = T·λmax(M(q)⁻¹Kd) ≤ 0.6 per stare lontani dall'instabilità del controllo a tempo discreto. Tutti i 14 gradini rispettano le specifiche: sovraelongazione massima 3.5 %, assestamento entro 0.28 s, coppie entro il 72 % dei limiti dell'URDF.
+They were tuned with 0.1 rad steps on one joint at a time, requiring a phase margin ≥ 45° with the loop delay (one cycle, 3 ms equivalent) and ρ = T·λmax(M(q)⁻¹Kd) ≤ 0.6 to stay away from the instability of discrete-time control. All 14 steps meet the specifications: maximum overshoot 3.5 %, settling within 0.28 s, torques within 72 % of the URDF limits.
 
-## Limiti e note
+## Limitations and notes
 
-- La lamiera si riprende solo nella zona descritta in [Architettura](#architettura).
-- Non ci sono nuovi tentativi: se una fase fallisce (per esempio il Dock con `tag mai visto`) la missione si ferma e nel CSV compare `STOP`.
-- Con il braccio quasi disteso (a2 ≈ −0.17 rad) ρ arriva a 1.98 e il PD oscilla. Tutte le pose della missione sono a braccio piegato, con ρ ≤ 0.6.
-- nessuna GPU nel container.
+- The sheet can only be picked up again within the zone described in [Architecture](#architecture).
+- There are no retries: if a phase fails (for example Dock with `tag mai visto`) the mission stops and `STOP` appears in the CSV.
+- With the arm almost fully extended (a2 ≈ −0.17 rad) ρ reaches 1.98 and the PD oscillates. All mission poses have the arm bent, with ρ ≤ 0.6.
+- no GPU in the container.
 
-## Storia dello sviluppo
+## Development history
 
-Ogni step ha un branch che parte dal precedente, senza merge. la versione completa è su `step5-mission`.
+Each step has a branch that starts from the previous one, without merges. The complete version is on `step5-mission`.
 
-| Branch | Contenuto |
+| Branch | Content |
 |---|---|
-| `new_main` | mondo, robot, lamiera e DetachableJoint (Step 2–3b) |
-| `step4-moveit` | MoveIt 2 e Pilz, controllore PD in coppia, IK ripetibile |
-| `step4b-nav2` | mappa, AMCL e Nav2, docking visivo |
-| `step5-mission` | action `Dock`, `PickPlace` e `LocateWorkpiece`, orchestrator, visione markerless, missione con un solo launch |
+| `new_main` | world, robots, sheet and DetachableJoint (Steps 2–3b) |
+| `step4-moveit` | MoveIt 2 and Pilz, torque PD controller, repeatable IK |
+| `step4b-nav2` | map, AMCL and Nav2, visual docking |
+| `step5-mission` | `Dock`, `PickPlace` and `LocateWorkpiece` actions, orchestrator, markerless vision, mission with a single launch |
