@@ -24,70 +24,30 @@ Nella [prova con l'operatore](#prova-con-loperatore), tra le fasi 3 e 4 la missi
 | 6 | punto di carico → HOME | fra2mo | `NavigateToPose` |
 
 
-## Architettura
 
-```mermaid
-flowchart LR
-    orch["orchestrator"]
-    nav["Nav2 + AMCL"]
-    dock["visual_dock"]
-    aruco["aruco_single"]
-    loc["workpiece_locator"]
-    pp["pick_place_server"]
-    mg["move_group (Pilz)"]
-    pd["pd_gravity_controller"]
-    gz[("Gazebo: fra2mo, iiwa, lamiera")]
-
-    orch -->|NavigateToPose| nav
-    orch -->|Dock| dock
-    orch -->|LocateWorkpiece| loc
-    orch -->|PickPlace| pp
-    orch -.->|"/initialpose"| nav
-    gz -->|camera di bordo| aruco
-    aruco -->|posa del tag| dock
-    gz -->|camera fissa RGB-D| loc
-    nav -->|"/cmd_vel"| gz
-    dock -->|"/cmd_vel"| gz
-    pp -->|MoveGroup| mg
-    mg -->|FollowJointTrajectory| pd
-    pd -->|coppie ai giunti| gz
-    pp -.->|"attach / detach"| gz
-```
-
-| Action | Tipo | Server |
-|---|---|---|
-| `/navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | `bt_navigator` (Nav2) |
-| `/dock` | `officina_interfaces/action/Dock` | `visual_dock` |
-| `/locate_workpiece` | `officina_interfaces/action/LocateWorkpiece` | `workpiece_locator` |
-| `/pick_place` | `officina_interfaces/action/PickPlace` | `pick_place_server` |
-| `/pd_gravity_controller/follow_joint_trajectory` | `control_msgs/action/FollowJointTrajectory` | `pd_gravity_controller` |
-
-**Braccio.** Il controllo in coppia è un nodo mio, `pd_gravity_controller`: legge `/joint_states` e scrive le coppie su un `JointGroupEffortController` a 500 Hz con la legge che ho studiato al corso di FoR di Siciliano.
+**Braccio.** Il controllo in coppia è un nodo mio, `pd_gravity_controller` con la legge che ho studiato al corso di FoR di Siciliano.
 
     τ = Kp (q_d − q) − Kd q̇ + g(q_d)
 
-dove g(q) viene da KDL sull'URDF e tiene conto della lamiera quando è agganciata. Lo stesso nodo fa da server di `FollowJointTrajectory`, quindi MoveIt lo usa come un controller qualsiasi. Non ho usato il `JointTrajectoryController` in effort perché in Humble non ha un ingresso di coppia in feedforward e la gravità non si può compensare.
+dove g(q) viene da KDL sull'URDF e tiene conto della lamiera solo quando è agganciata.
 
-I moti sono pianificati con Pilz: PTP per i trasferimenti, LIN (traiettoria rettilinea in spazio cartesiano) negli ultimi 10 cm di presa e rilascio. Le configurazioni sopra i punti di presa vengono da una IK, accettata solo se resta vicina al seme: a ogni run il braccio passa per le stesse configurazioni.
+La presa è un DetachableJoint di Gazebo tra `link_7` e la lamiera; un secondo giunto, il "morsetto", la tiene sul pianale durante la navigazione.
 
-La presa è un DetachableJoint di Gazebo tra `link_7` e la lamiera; un secondo giunto, il "morsetto", la tiene sul pianale durante la navigazione. I due non sono mai agganciati insieme.
+**Robot mobile.** La mappa è stata costruita una volta con slam_toolbox ed esplorazione autonoma (explore_lite), poi spostata nel frame `world`. Rispetto alla configurazione del corso cambiano `robot_radius` (0.21 m, il pianale sporge dal corpo), `inflation_radius` (0.5 m) e AMCL: `z_hit` 0.9, `sigma_hit` 0.2, 120 raggi. Serve perché con i parametri del corso AMCL arrivava all'ingresso della corsia con errori fino a 0.74 m e il tag poteva finire fuori dal campo della camera.
 
-**Robot mobile.** La mappa è stata costruita una volta con slam_toolbox ed esplorazione autonoma (explore_lite), poi spostata nel frame `world`. In missione AMCL localizza il robot su questa mappa fissa, così Nav2 e MoveIt usano le stesse coordinate. Rispetto alla configurazione del corso cambiano `robot_radius` (0.21 m, il pianale sporge dal corpo), `inflation_radius` (0.5 m) e AMCL, che aggiorna la stima ogni 5 cm o 3° e dà più peso al LiDAR (`z_hit` 0.9, `sigma_hit` 0.2, 120 raggi). Serve perché l'odometria del fra2mo sovrastima le rotazioni di circa l'11 %: con i parametri del corso AMCL arrivava all'ingresso della corsia con errori fino a 0.74 m e il tag poteva finire fuori dal campo della camera.
+Il docking è un controllo visivo basato sulla posa (PBVS). `aruco_ros` stima la posa del tag id 10 (dizionario ArUco, lato 13.5 cm) nel frame `base_footprint`; segue l'asse del tag e alla fine corregge l'orientamento sulla media di 15 misure. Se l'errore laterale resta sopra 10 mm arretra e riprova, al massimo due volte.
 
-Il docking è un controllo visivo basato sulla posa (PBVS). `aruco_ros` stima la posa del tag id 10 (dizionario ArUco, lato 13.5 cm) nel frame `base_footprint`; `visual_dock` ne ricava gli errori rispetto al punto di carico, segue l'asse del tag e alla fine corregge l'orientamento sulla media di 15 misure. Se l'errore laterale resta sopra 10 mm arretra e riprova, al massimo due volte.
-
-**Visione.** La lamiera non ha marker. Una camera RGB-D fissa, 1.84 m sopra il pavimento e rivolta verso il banco, ne misura la posa dopo il primo trasferimento. Per ogni goal `workpiece_locator` prende 5 coppie RGB e profondità con lo stesso timestamp e su ciascuna:
+**Visione.** La lamiera non ha marker. Una camera RGB-D fissa, 1.84 m sopra il pavimento e rivolta verso il banco, ne misura la posa dopo il primo trasferimento. Per ogni goal `workpiece_locator` prende 5 coppie RGB e profondità e fa l media con lo stesso timestamp e su ciascuna:
 
 1. isola i pixel bianchi (min(R, G, B) > 230: la lamiera è a 254, il banco intorno a 200, il tappetino che ho messo verde è tra 100 e 165) e li ripulisce con apertura e chiusura morfologica per definire meglio i contorni;
 2. tiene il contorno esterno con area e rapporto dei lati compatibili con una lamiera 0.30 × 0.20 m vista da quella distanza, e ne ricava centro e lato lungo con `minAreaRect`;
-3. prende come Z la mediana della profondità dentro la sagoma, scartandola se si discosta più di 1.5 cm da quella attesa;
-4. con le opportune formule de-proietta centro e lato lungo con la matrice intrinseca K letta da `camera_info` e porta i punti nel frame `world` con tf2.
+3. con le opportune formule de-proietta centro e lato lungo con la matrice intrinseca K letta da `camera_info` e porta i punti nel frame `world` con tf2.
 
-Il risultato è la mediana sulle 5 coppie di x, y, z e yaw (modulo π, perché la lamiera è simmetrica). La profondità serve a de-proiettare il pixel, che da solo individua una direzione e non un punto, e fa da controllo di coerenza. Per avere più contrasto ho scelto il tappetino scuro del banco. Dettagli e prove in [docs/visione_5b.md](docs/visione_5b.md).
+Per avere più contrasto ho scelto il tappetino scuro del banco. Dettagli e prove in [docs/visione_5b.md](docs/visione_5b.md).
 
-Prima della seconda presa l'orchestrator controlla che la posa misurata stia nella zona in cui il braccio può riprendere la lamiera: centro a 0.66–0.71 m dalla base, x tra 3.75 e 4.01 m, yaw tra −0.45 e +0.25 rad. Più vicino alla base la IK esce dalla tolleranza attorno al seme, più lontano ρ supera 0.6 (vedi [Controllore PD](#controllore-pd)), con yaw maggiori è il giunto a7 a uscirne, e verso +x il fondo della lamiera passerebbe sotto lo spigolo del banco durante il PTP verso HOME. Fuori dalla zona la missione si ferma con il braccio in HOME.
+A seguito di prove, prima della seconda presa l'orchestrator controlla che la posa misurata stia nella zona in cui il braccio può riprendere la lamiera: più vicino alla base la IK esce dalla tolleranza attorno al seme, più lontano ρ supera 0.6 (vedi [Controllore PD](#controllore-pd)), con yaw maggiori è il giunto a7 a uscirne, e verso +x il fondo della lamiera passerebbe sotto lo spigolo del banco durante il PTP verso HOME. Fuori dalla zona la missione si ferma con il braccio in HOME.
 
-**Coordinamento.** `orchestrator` è client delle quattro action e manda ogni goal all'esito del precedente: nella missione non ci sono attese a tempo. Esito e durata di ogni fase finiscono in `logs/step5_mission.csv`.
+**Coordinamento.** `orchestrator` è client delle quattro action e manda ogni goal all'esito del precedente: nella missione non ci sono attese a tempo.
 
 ## Struttura del repository
 
@@ -112,7 +72,7 @@ officina_project/
 
 ### Sorgenti
 
-Il container monta come `~/ros2_ws/src` la cartella che contiene il repository. Nella stessa cartella vanno le tre dipendenze esterne, che non fanno parte del repo:
+Il container monta come `~/ros2_ws/src` la cartella che contiene il repository. Nella stessa cartella vanno le tre dipendenze esterne, che non fanno parte del mio repo:
 
 | Cartella | Origine | A cosa serve |
 |---|---|---|
@@ -120,7 +80,7 @@ Il container monta come `~/ros2_ws/src` la cartella che contiene il repository. 
 | `ros2_fra2mo` | repository del corso (provato al commit `af2bf7b`) | modello del fra2mo, `slam.yaml` |
 | `m-explore-ros2` | explore_lite, copia del Classwork 3 con `map_merge` escluso | solo per rifare la mappa |
 
-I repository del corso non sono modificati: dove serviva un file diverso, il progetto ne ha una copia propria.
+I repository del corso non sono stati modificati: dove serviva un file diverso, il progetto ne ha una copia propria.
 
 ```bash
 mkdir -p ~/RL26project && cd ~/RL26project
@@ -131,7 +91,7 @@ git clone --depth 1 https://github.com/gianmarcoiovino/ClassWork3.git /tmp/Class
 cp -r /tmp/ClassWork3/m-explore-ros2 .
 ```
 
-Il repo va clonato con il nome `officina_project`, perché i percorsi dei CSV lo usano. Il Classwork 3 va clonato fuori dalla cartella: contiene un'altra copia di `ros2_fra2mo` e colcon si fermerebbe per i pacchetti duplicati.
+Il repo va clonato con il nome `officina_project`. Il Classwork 3 va clonato fuori dalla cartella: contiene un'altra copia di `ros2_fra2mo` e colcon si fermerebbe per i pacchetti duplicati.
 
 ### Immagine Docker
 
@@ -148,7 +108,7 @@ L'immagine parte da `osrf/ros:humble-desktop` e aggiunge Gazebo Fortress con `ro
 ./docker_run_container.sh
 ```
 
-Senza argomenti usa l'immagine `project-img`, chiama il container `project-img_cont`, monta `~/RL26project` in `~/ros2_ws/src` e abilita X11 per Gazebo e RViz. Il container parte con `--rm`: all'uscita si perdono `build/` e `install/`, mentre sorgenti e `logs/` restano sull'host. Per un altro terminale basta rilanciare lo stesso script (a container acceso apre una nuova shell) o usare `docker_connect.sh`.
+Senza argomenti usa l'immagine `project-img`. Per un altro terminale basta rilanciare lo stesso script (a container acceso apre una nuova shell) o usare `docker_connect.sh`.
 
 ### Build
 
@@ -160,7 +120,6 @@ colcon build --packages-up-to officina_orchestrator --symlink-install
 source install/setup.bash
 ```
 
-`officina_orchestrator` dipende da tutti gli altri pacchetti,
 
 ## Avvio della missione
 
@@ -170,11 +129,7 @@ ros2 launch officina_orchestrator full_mission.launch.py
 
 Il launch include quelli dei singoli pacchetti e li avvia a eventi, senza ritardi fissi:
 
-1. Gazebo con l'officina, l'iiwa in coppia e il fra2mo a HOME con la lamiera sul pianale;
-2. a scena pronta (`/officina/sim_ready`): Nav2 con AMCL, `move_group`, gli ostacoli della cella nella planning scene, il docking, la visione e l'orchestrator;
-3. caricata la planning scene, il server `/pick_place`.
-
-L'orchestrator aspetta i quattro server e `bt_navigator` attivo, poi parte. A fine missione scrive `=== missione COMPLETATA in ... s simulati` e termina; il resto rimane acceso per i controlli e Ctrl+C chiude tutto. Ho deciso di spegnere per default alcuni tool che comunque si posso richiamare tramite terminale: RViz è spento per non rallentare la simulazione: su CPU (RTF 0.25–0.3) la missione dura circa 10 minuti reali.
+L'orchestrator aspetta i quattro server e `bt_navigator` attivo, poi parte. A fine missione scrive `=== missione COMPLETATA in ... s simulati` e termina; Ctrl+C chiude tutto. Ho deciso di spegnere per default alcuni tool che comunque si posso richiamare tramite terminale: RViz è spento per non rallentare la simulazione: su CPU (RTF 0.25–0.3) la missione dura circa 10 minuti.
 
 Per una seconda missione senza riavviare, con il fra2mo di nuovo a HOME:
 
@@ -240,7 +195,7 @@ Altri comandi (stato delle action, CSV dei singoli server, log del controllore) 
 
 ## Lanci separati
 
-Ogni parte si può avviare da sola. Il braccio usa il `JointTrajectoryController` in posizione se non si passa `command_interface:=effort` a scena, MoveIt e server.
+Ogni parte si può avviare da sola. Il braccio usa il `JointTrajectoryController` in posizione di default se non si passa `command_interface:=effort` a scena, MoveIt e server.
 
 | Launch | Cosa avvia |
 |---|---|
@@ -253,46 +208,10 @@ Ogni parte si può avviare da sola. Il braccio usa il `JointTrajectoryController
 | `officina_navigation explore.launch.py` | slam_toolbox, Nav2 ed explore_lite per rifare la mappa ([istruzioni](officina_navigation/maps/README.md)) |
 | `officina_manipulation pick_place_test.launch.py` | collaudo del pick & place senza action |
 
-Solo la visione, con la lamiera sul banco:
-
-```bash
-ros2 launch officina_sim scene.launch.py workpiece_location:=bench command_interface:=effort
-ros2 launch officina_vision vision.launch.py
-ros2 action send_goal /locate_workpiece officina_interfaces/action/LocateWorkpiece "{label: prova}"
-# sposta e ruota la lamiera (yaw −0.30 rad), poi ripeti il goal
-ign service -s /world/officina/set_pose --reqtype ignition.msgs.Pose --reptype ignition.msgs.Boolean \
-  --timeout 3000 --req 'name: "workpiece", position: {x: 3.85, y: 0.684, z: 0.816}, orientation: {z: -0.1494, w: 0.9888}'
-```
-
-Solo il braccio, con il fra2mo già fermo sul punto di carico (un comando per terminale, ognuno dopo che il precedente è pronto):
-
-```bash
-ros2 launch officina_sim scene.launch.py fra2mo_x:=3.95 fra2mo_y:=-0.6 command_interface:=effort
-ros2 launch officina_moveit_config moveit.launch.py command_interface:=effort start_rviz:=false
-ros2 run officina_sim cell_scene --ros-args --params-file \
-  $(ros2 pkg prefix officina_sim)/share/officina_sim/config/cell_scene.yaml -p use_sim_time:=true
-ros2 launch officina_manipulation pick_place_server.launch.py command_interface:=effort
-ros2 action send_goal /pick_place officina_interfaces/action/PickPlace \
-  "{from_station: fra2mo, from_x: 3.95, from_y: -0.60, from_yaw: 0.0,
-    to_station: bench, to_x: 4.00, to_y: 0.70, to_yaw: 0.0}" --feedback
-```
-
-Solo il fra2mo:
-
-```bash
-ros2 launch officina_sim scene.launch.py
-ros2 launch officina_navigation navigation.launch.py
-ros2 launch officina_navigation docking.launch.py
-ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
-  "{pose: {header: {frame_id: map}, pose: {position: {x: 2.9, y: -0.6}, orientation: {w: 1.0}}}}"
-ros2 action send_goal /dock officina_interfaces/action/Dock "{label: prova}" --feedback
-```
-
-Il Dock non aggiorna AMCL: prima di un altro goal Nav2 la posa restituita dal Dock va pubblicata su `/initialpose`, come fa l'orchestrator. Se si riavvia Gazebo vanno riavviati anche gli altri launch, perché il tempo simulato riparte da zero e i nodi perdono le trasformate.
 
 ## Risultati
 
-Misure in simulazione su CPU. I tempi sono in secondi simulati, gli errori sono calcolati rispetto alla posa vera letta da Gazebo (`ign model`). I CSV di ogni prova sono in `logs/`.
+Misure in simulazione su CPU. I tempi sono in secondi simulati, gli errori sono calcolati rispetto alla posa vera letta da Gazebo (`ign model`).
 
 ### Missione completa
 
@@ -346,8 +265,6 @@ Guadagni (giunti a1…a7):
     Kd = [83, 100, 17, 36, 3.4, 2.2, 0.9]
 
 Sono stati tarati con gradini di 0.1 rad su un giunto alla volta, imponendo margine di fase ≥ 45° con il ritardo dell'anello (un ciclo, 3 ms equivalenti) e ρ = T·λmax(M(q)⁻¹Kd) ≤ 0.6 per stare lontani dall'instabilità del controllo a tempo discreto. Tutti i 14 gradini rispettano le specifiche: sovraelongazione massima 3.5 %, assestamento entro 0.28 s, coppie entro il 72 % dei limiti dell'URDF.
-
-Lo stesso pick & place eseguito in posizione e in coppia passa per configurazioni identiche (13/13 moti); l'errore a fine LIN sale da 0.000 a 0.002–0.006 mm. In missione, con i PTP al 40 % della velocità massima, l'errore di inseguimento più grande è 0.027 rad sul giunto a1.
 
 ## Limiti e note
 
